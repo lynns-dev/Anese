@@ -236,7 +236,7 @@ export default async function handler(req, res) {
 
   try {
     const [automations, allSubscribers, settings] = await Promise.all([getAutomations(), getSubscribers(), getSettings()]);
-    const subscribers = allSubscribers.filter(sub => !isPlaceholderRecipient(sub.email));
+    const subscribers = allSubscribers.filter(sub => !isPlaceholderRecipient(sub.email) && !sub.automationDisabled);
     const byId = (id) => automations.find((a) => a.id === id);
 
     const welcomeSent = await runWelcomeSeries(byId('welcome_series') || { enabled: false }, subscribers, settings);

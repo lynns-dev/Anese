@@ -898,26 +898,28 @@ export default function CheckoutPage() {
                 {addressEntered && (
                   <div style={{ marginTop: 26 }}>
                     <p style={fieldGroupLabel}>Shipping method</p>
-                    <label style={shipMethod}>
-                      <span>
-                        {STRIPE_ONLY && <input type="radio" name="shippingMethod" checked={!founderDelivery}
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      <label style={STRIPE_ONLY ? shipMethod : { ...shipMethod, gridTemplateColumns: 'minmax(0, 1fr) auto', cursor: 'default' }}>
+                        {STRIPE_ONLY && <input type="radio" name="shippingMethod" checked={!founderDelivery} style={shipMethodRadio}
                           onChange={() => setShipping(current => ({ ...current, method: null }))} />}
-                        <strong>Standard Shipping</strong>
-                        <span style={{ display: 'block', fontSize: 12, color: T.soft, marginTop: 2 }}>3–5 business days after order placed</span>
-                      </span>
-                      <strong>{standardShippingCost === 0 ? 'Free' : `$${standardShippingCost.toFixed(2)}`}</strong>
-                    </label>
-                    {STRIPE_ONLY && (
-                      <label style={{ ...shipMethod, marginTop: 8 }}>
                         <span>
-                          <input type="radio" name="shippingMethod" checked={founderDelivery}
-                            onChange={() => setShipping(current => ({ ...current, method: FOUNDER_DELIVERY }))} />
-                          <strong>{FOUNDER_DELIVERY_LABEL}</strong>
-                          <span style={{ display: 'block', fontSize: 12, color: T.soft, marginTop: 2 }}>We’ll email you to arrange delivery.</span>
+                          <strong>Standard Shipping</strong>
+                          <span style={shipMethodDescription}>3–5 business days after order placed</span>
                         </span>
-                        <strong>${FOUNDER_DELIVERY_COST.toLocaleString('en-US')}.00</strong>
+                        <strong style={shipMethodPrice}>{standardShippingCost === 0 ? 'Free' : `$${standardShippingCost.toFixed(2)}`}</strong>
                       </label>
-                    )}
+                      {STRIPE_ONLY && (
+                        <label style={shipMethod}>
+                          <input type="radio" name="shippingMethod" checked={founderDelivery} style={shipMethodRadio}
+                            onChange={() => setShipping(current => ({ ...current, method: FOUNDER_DELIVERY }))} />
+                          <span>
+                            <strong>{FOUNDER_DELIVERY_LABEL}</strong>
+                            <span style={shipMethodDescription}>We’ll email you to arrange delivery.</span>
+                          </span>
+                          <strong style={shipMethodPrice}>${FOUNDER_DELIVERY_COST.toLocaleString('en-US')}.00</strong>
+                        </label>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1280,9 +1282,13 @@ const featuredReviewCard = { padding: 16, border: `1.5px solid ${T.line}`, borde
 const carouselDots = { display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 };
 const carouselDot = { width: 6, height: 6, borderRadius: '50%' };
 const shipMethod = {
-  display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 16px',
-  border: `1.5px solid ${T.ink}`, borderRadius: 14, fontSize: 14,
+  display: 'grid', gridTemplateColumns: '16px minmax(0, 1fr) auto', alignItems: 'start',
+  gap: 10, padding: '14px 12px', border: `1.5px solid ${T.ink}`,
+  borderRadius: 14, fontSize: 14, lineHeight: 1.4, cursor: 'pointer',
 };
+const shipMethodRadio = { margin: '2px 0 0', width: 16, height: 16, accentColor: T.ink };
+const shipMethodDescription = { display: 'block', marginTop: 4, fontSize: 12, color: T.soft };
+const shipMethodPrice = { whiteSpace: 'nowrap', textAlign: 'right' };
 const errorText = { color: '#a13d2b', fontSize: 13, marginTop: 16 };
 const summaryItem = { display: 'flex', alignItems: 'center', gap: 14, padding: '12px 0' };
 const summaryImgWrap = { position: 'relative', width: 48, height: 48, flexShrink: 0, overflow: 'hidden', border: `1px solid ${T.line}`, background: T.white };

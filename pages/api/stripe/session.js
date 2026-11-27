@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     if (count > 20) return res.status(429).json({ error: 'Too many checkout attempts. Please wait before trying again.' });
     const body = req.body || {};
     let quote;
-    try { quote = await validateCheckout(body, { allowFounderDelivery: true }); } catch (e) { return res.status(400).json({ error: e.message }); }
+    try { quote = await validateCheckout(body); } catch (e) { return res.status(400).json({ error: e.message }); }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email || '') || !body.shipping?.address || !body.shipping?.city || !body.shipping?.zip || !body.shipping?.state || !body.shipping?.name) return res.status(400).json({ error: 'Enter your email and complete shipping address first.' });
     if (!origin.startsWith('https://')) throw new Error('Secure checkout origin required');
     const reference = crypto.randomUUID();

@@ -25,7 +25,7 @@ import { T, S } from '../lib/theme';
 import { trackCart } from '../lib/cartTracking';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
 import TopBanner from '../components/TopBanner';
-import { FOUNDER_DELIVERY, FOUNDER_DELIVERY_COST, FOUNDER_DELIVERY_LABEL, shippingFor } from '../lib/shipping';
+import { shippingFor } from '../lib/shipping';
 
 // Live checkout — charges through Square. QuickBooks Payments is kept as a
 // backup at pages/checkout-qb.jsx (a stable, unlinked URL) in case Square
@@ -434,10 +434,7 @@ export default function CheckoutPage() {
   // it's in scope for the wallet-mount effects right after, which now
   // depend on it — see those effects' comments for why.
   const standardShippingCost = shippingFor(total);
-  const founderDelivery = STRIPE_ONLY && shipping.method === FOUNDER_DELIVERY;
-  const shippingCost = addressEntered && cart.length > 0
-    ? (founderDelivery ? FOUNDER_DELIVERY_COST : standardShippingCost)
-    : 0;
+  const shippingCost = addressEntered && cart.length > 0 ? standardShippingCost : 0;
   const grandTotal = discountedTotal + shippingCost;
 
   // Mounts Apple Pay / Google Pay as soon as the Square SDK is ready (which
@@ -899,26 +896,13 @@ export default function CheckoutPage() {
                   <div style={{ marginTop: 26 }}>
                     <p style={fieldGroupLabel}>Shipping method</p>
                     <div style={{ display: 'grid', gap: 10 }}>
-                      <label style={STRIPE_ONLY ? shipMethod : { ...shipMethod, gridTemplateColumns: 'minmax(0, 1fr) auto', cursor: 'default' }}>
-                        {STRIPE_ONLY && <input type="radio" name="shippingMethod" checked={!founderDelivery} style={shipMethodRadio}
-                          onChange={() => setShipping(current => ({ ...current, method: null }))} />}
+                      <div style={shipMethod}>
                         <span>
                           <strong>Standard Shipping</strong>
                           <span style={shipMethodDescription}>3–5 business days after order placed</span>
                         </span>
                         <strong style={shipMethodPrice}>{standardShippingCost === 0 ? 'Free' : `$${standardShippingCost.toFixed(2)}`}</strong>
-                      </label>
-                      {STRIPE_ONLY && (
-                        <label style={shipMethod}>
-                          <input type="radio" name="shippingMethod" checked={founderDelivery} style={shipMethodRadio}
-                            onChange={() => setShipping(current => ({ ...current, method: FOUNDER_DELIVERY }))} />
-                          <span>
-                            <strong>{FOUNDER_DELIVERY_LABEL}</strong>
-                            <span style={shipMethodDescription}>We’ll email you to arrange delivery.</span>
-                          </span>
-                          <strong style={shipMethodPrice}>${FOUNDER_DELIVERY_COST.toLocaleString('en-US')}.00</strong>
-                        </label>
-                      )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1016,7 +1000,7 @@ export default function CheckoutPage() {
 
                 </>}
 
-                <StripeCheckoutButton submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: cart, email, shipping: { ...shipping, method: founderDelivery ? FOUNDER_DELIVERY : null }, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, shippingProtection: 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+                <StripeCheckoutButton submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: cart, email, shipping: { ...shipping, method: null }, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, shippingProtection: 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
 
                 {!STRIPE_ONLY && <>
                 <div style={{ ...paymentList, marginTop: 20 }}>
@@ -1282,11 +1266,10 @@ const featuredReviewCard = { padding: 16, border: `1.5px solid ${T.line}`, borde
 const carouselDots = { display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 };
 const carouselDot = { width: 6, height: 6, borderRadius: '50%' };
 const shipMethod = {
-  display: 'grid', gridTemplateColumns: '16px minmax(0, 1fr) auto', alignItems: 'start',
+  display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'start',
   gap: 10, padding: '14px 12px', border: `1.5px solid ${T.ink}`,
-  borderRadius: 14, fontSize: 14, lineHeight: 1.4, cursor: 'pointer',
+  borderRadius: 14, fontSize: 14, lineHeight: 1.4,
 };
-const shipMethodRadio = { margin: '2px 0 0', width: 16, height: 16, accentColor: T.ink };
 const shipMethodDescription = { display: 'block', marginTop: 4, fontSize: 12, color: T.soft };
 const shipMethodPrice = { whiteSpace: 'nowrap', textAlign: 'right' };
 const errorText = { color: '#a13d2b', fontSize: 13, marginTop: 16 };

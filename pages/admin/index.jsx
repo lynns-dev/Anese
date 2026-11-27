@@ -1,3 +1,4 @@
+import { FOUNDER_DELIVERY, FOUNDER_DELIVERY_LABEL } from '../../lib/shipping';
 import StripeTrackingSync from '../../components/StripeTrackingSync';
 import React from 'react';
 import Head from 'next/head';
@@ -1197,6 +1198,7 @@ export default function AdminDashboard() {
                             <div style={formLabel}>Shipping address</div>
                             {o.shipping ? (
                               <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+                                {o.shipping.method === FOUNDER_DELIVERY && <div style={{ fontWeight: 700 }}>{FOUNDER_DELIVERY_LABEL}</div>}
                                 {o.shipping.name && <div>{o.shipping.name}</div>}
                                 <div>{o.shipping.address}{o.shipping.apt ? `, ${o.shipping.apt}` : ''}</div>
                                 <div>{o.shipping.city}, {o.shipping.state} {o.shipping.zip}</div>

@@ -21,7 +21,7 @@ kv.delete('stripe:fulfilled:pi_a');await complete(session,{});assert.equal(write
 orders=[];kv.delete('stripe:fulfilled:pi_a');failLedger=true;
 await assert.rejects(complete(session,{}),/not yet recorded/);assert.equal(kv.has('stripe:fulfilled:pi_a'),false,'failed ledger must retry');
 kv.set('stripe:lock:pi_a','1');await assert.rejects(complete(session,{}),/in progress/);
-const endpoint=await fs.readFile('pages/api/stripe/session.js','utf8'); assert.ok(endpoint.includes('await validateCheckout(body)')); assert.ok(endpoint.includes('req.headers.origin !== origin')); assert.ok(endpoint.includes('count > 20'));
+const endpoint=await fs.readFile('pages/api/stripe/session.js','utf8'); assert.ok(endpoint.includes('await validateCheckout(body, { allowFounderDelivery: true })')); assert.ok(endpoint.includes('req.headers.origin !== origin')); assert.ok(endpoint.includes('count > 20'));
 console.log('PASS Stripe unpaid, spoofed amount, session binding, store isolation, duplicate replay, durable ledger failure, concurrent lock, canonical pricing and origin/rate checks');
 // Exercise session handler with stubbed canonical-pricing and Stripe services.
 let sessionOptions;let sessionParams;let sessionsCreated=0;let count=1;let pendingWrites=[];
@@ -53,3 +53,24 @@ assert.equal(sessionParams.ui_mode,'elements');assert.ok(sessionParams.return_ur
 assert.equal(sessionOptions.apiVersion,'2026-10-28.endive');console.log('PASS embedded session request explicitly pins compatible API version');
 
 assert.equal(JSON.stringify(sessionParams.allowed_payment_method_types),'["card","link"]');assert.equal(sessionParams.payment_method_types,undefined);console.log('PASS current API card and express Link allowed method filter');
+
+// Founder delivery replaces the standard shipping charge in the server quote.
+const shippingModule = new vm.SourceTextModule(await fs.readFile('lib/shipping.js', 'utf8'), { context });
+const validateModule = new vm.SourceTextModule(await fs.readFile('lib/validateCheckout.js', 'utf8'), { context });
+await validateModule.link(spec => spec === './shipping' ? shippingModule : mock({
+  quoteShopPayCart: async ([subtotal]) => {
+    const shipping = shippingModule.namespace.shippingFor(subtotal);
+    return { subtotal, shipping, total: subtotal + shipping };
+  },
+}));
+await validateModule.evaluate();
+const { validateCheckout } = validateModule.namespace;
+const { FOUNDER_DELIVERY } = shippingModule.namespace;
+const founderOrder = { items: [25], amount: 1025, shipping: { method: FOUNDER_DELIVERY } };
+const stripeOptions = { allowFounderDelivery: true };
+assert.equal((await validateCheckout(founderOrder, stripeOptions)).shipping, 1000);
+assert.equal((await validateCheckout({ ...founderOrder, items: [50], amount: 1050 }, stripeOptions)).total, 1050);
+await assert.rejects(validateCheckout({ ...founderOrder, amount: 28 }, stripeOptions), /order total changed/);
+await assert.rejects(validateCheckout(founderOrder), /Invalid shipping method/);
+assert.equal((await validateCheckout({ items: [25], amount: 28 })).shipping, 3);
+console.log('PASS founder delivery replaces paid or free standard shipping and rejects incorrect totals');

@@ -25,7 +25,7 @@ import { T, S } from '../lib/theme';
 import { trackCart } from '../lib/cartTracking';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
 import TopBanner from '../components/TopBanner';
-import { shippingFor } from '../lib/shipping';
+import { FOUNDER_DELIVERY, FOUNDER_DELIVERY_COST, FOUNDER_DELIVERY_LABEL, shippingFor } from '../lib/shipping';
 
 // Live checkout — charges through Square. QuickBooks Payments is kept as a
 // backup at pages/checkout-qb.jsx (a stable, unlinked URL) in case Square
@@ -433,7 +433,11 @@ export default function CheckoutPage() {
   // Computed here (rather than down with subtotal/discountTotal below) so
   // it's in scope for the wallet-mount effects right after, which now
   // depend on it — see those effects' comments for why.
-  const shippingCost = !addressEntered || cart.length === 0 ? 0 : shippingFor(total);
+  const standardShippingCost = shippingFor(total);
+  const founderDelivery = STRIPE_ONLY && shipping.method === FOUNDER_DELIVERY;
+  const shippingCost = addressEntered && cart.length > 0
+    ? (founderDelivery ? FOUNDER_DELIVERY_COST : standardShippingCost)
+    : 0;
   const grandTotal = discountedTotal + shippingCost;
 
   // Mounts Apple Pay / Google Pay as soon as the Square SDK is ready (which
@@ -894,13 +898,26 @@ export default function CheckoutPage() {
                 {addressEntered && (
                   <div style={{ marginTop: 26 }}>
                     <p style={fieldGroupLabel}>Shipping method</p>
-                    <div style={shipMethod}>
-                      <div>
-                        <div style={{ fontWeight: 700 }}>Standard Shipping</div>
-                        <div style={{ fontSize: 12, color: T.soft, marginTop: 2 }}>3–5 business days after order placed</div>
-                      </div>
-                      <span style={{ fontWeight: 700 }}>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
-                    </div>
+                    <label style={shipMethod}>
+                      <span>
+                        {STRIPE_ONLY && <input type="radio" name="shippingMethod" checked={!founderDelivery}
+                          onChange={() => setShipping(current => ({ ...current, method: null }))} />}
+                        <strong>Standard Shipping</strong>
+                        <span style={{ display: 'block', fontSize: 12, color: T.soft, marginTop: 2 }}>3–5 business days after order placed</span>
+                      </span>
+                      <strong>{standardShippingCost === 0 ? 'Free' : `$${standardShippingCost.toFixed(2)}`}</strong>
+                    </label>
+                    {STRIPE_ONLY && (
+                      <label style={{ ...shipMethod, marginTop: 8 }}>
+                        <span>
+                          <input type="radio" name="shippingMethod" checked={founderDelivery}
+                            onChange={() => setShipping(current => ({ ...current, method: FOUNDER_DELIVERY }))} />
+                          <strong>{FOUNDER_DELIVERY_LABEL}</strong>
+                          <span style={{ display: 'block', fontSize: 12, color: T.soft, marginTop: 2 }}>We’ll email you to arrange delivery.</span>
+                        </span>
+                        <strong>${FOUNDER_DELIVERY_COST.toLocaleString('en-US')}.00</strong>
+                      </label>
+                    )}
                   </div>
                 )}
 
@@ -997,7 +1014,7 @@ export default function CheckoutPage() {
 
                 </>}
 
-                <StripeCheckoutButton submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: cart, email, shipping, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, shippingProtection: 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+                <StripeCheckoutButton submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: cart, email, shipping: { ...shipping, method: founderDelivery ? FOUNDER_DELIVERY : null }, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, shippingProtection: 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
 
                 {!STRIPE_ONLY && <>
                 <div style={{ ...paymentList, marginTop: 20 }}>

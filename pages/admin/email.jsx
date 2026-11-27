@@ -866,6 +866,7 @@ export default function EmailAdmin() {
         </Section></div></details>
 
         <Section title={`Campaigns (${campaigns.length})`}>
+          <p><a href="/admin/email-batch">Send in batches of 100 & view delivery results →</a></p>
           {campaigns.length > 0 && (
             <div style={{ marginBottom: 24 }}>
               {[...campaigns].sort((a, b) => (b.sentAt || b.scheduledAt || b.createdAt || 0) - (a.sentAt || a.scheduledAt || a.createdAt || 0)).map((c) => {

@@ -1,3 +1,4 @@
+import { trackBatchEvent } from '../../../lib/email/batchTracking';
 // Resend bounce/complaint webhook: suppresses the address so it's never
 // emailed again. Verified with RESEND_WEBHOOK_SECRET (Standard Webhooks
 // signature). Resend webhooks are account-wide, so with one Resend account
@@ -38,6 +39,8 @@ export default async function handler(req, res) {
   const fromDomain = domainOf(event.data?.from);
   if (ownDomain && fromDomain && fromDomain !== ownDomain) return res.status(200).end();
 
+  if(!ownDomain || !fromDomain) return res.status(200).end();
+  await trackBatchEvent(event.data?.email_id,String(event.type||'').replace(/^email\./,''));
   const recipients = event.data?.to || [];
   if (event.type === 'email.bounced') {
     await Promise.all(recipients.map((email) => suppressByEmail(email, 'bounce')));

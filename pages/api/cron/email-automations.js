@@ -1,3 +1,4 @@
+import { isPlaceholderRecipient } from '../../../lib/email/recipientValidation';
 // Scans subscribers for automation steps that are due and sends them.
 // Triggered by Vercel Cron (see vercel.json) or an external pinger — see
 // the "Automations" section of DEPLOYMENT.md for why Vercel's Hobby plan
@@ -234,7 +235,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [automations, subscribers, settings] = await Promise.all([getAutomations(), getSubscribers(), getSettings()]);
+    const [automations, allSubscribers, settings] = await Promise.all([getAutomations(), getSubscribers(), getSettings()]);
+    const subscribers = allSubscribers.filter(sub => !isPlaceholderRecipient(sub.email));
     const byId = (id) => automations.find((a) => a.id === id);
 
     const welcomeSent = await runWelcomeSeries(byId('welcome_series') || { enabled: false }, subscribers, settings);

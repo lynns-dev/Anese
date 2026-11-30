@@ -482,7 +482,7 @@ export default function Offer3Page() {
 
       {discountApplied && (
         <div style={{ background: T.coral, color: T.ink, fontWeight: 500, textAlign: 'center', padding: '10px 16px', fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
-          Your 15% discount has been applied &mdash; code {DISCOUNT_CODE}
+          Your {appliedDiscount?.value ?? 15}% discount has been applied &mdash; code {DISCOUNT_CODE}
         </div>
       )}
 
@@ -511,7 +511,7 @@ export default function Offer3Page() {
                 const p = PRODUCTS.find((x) => x.id === id);
                 if (!p) return null;
                 const active = id === selectedId;
-                const unitDiscounted = discountApplied ? Math.round(p.price * 0.85 * 100) / 100 : p.price;
+                const unitDiscounted = discountApplied ? Math.round(p.price * (1 - (appliedDiscount?.value ?? 15) / 100) * 100) / 100 : p.price;
                 return (
                   <button
                     type="button"

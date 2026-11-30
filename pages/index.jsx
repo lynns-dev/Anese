@@ -102,8 +102,13 @@ export default function HomePage() {
   // sale, so a smaller code never sits next to it. Checked after mount since
   // this page is statically built.
   const [promo, setPromo] = React.useState(null);
-  React.useEffect(() => { setPromo(activePromo()); setBannerIndex(0); }, []);
-  const bannerMessages = promo ? [{ text: promo.banner, short: `${promo.value}% off with code ${promo.code}` }] : DEFAULT_MESSAGES;
+  React.useEffect(() => {
+    const refreshPromo = () => { setPromo(activePromo()); };
+    refreshPromo();
+    const timer = setInterval(refreshPromo, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const bannerMessages = promo ? [{ text: promo.banner, short: promo.code === 'Cyber Monday' ? `Cyber Monday · ${promo.value}% off · Code ${promo.code}` : `${promo.value}% off with code ${promo.code}` }] : DEFAULT_MESSAGES;
   const [scrolled, setScrolled] = React.useState(false);
   const [lightboxIndex, setLightboxIndex] = React.useState(null);
   const closeLightbox = React.useCallback(() => setLightboxIndex(null), []);

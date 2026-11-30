@@ -142,7 +142,7 @@ export default function HomePage() {
           style={{
             display: 'flex',
             width: `${bannerMessages.length * 100}%`,
-            transform: `translateX(-${(100 / bannerMessages.length) * bannerIndex}%)`,
+            transform: `translateX(-${(100 / bannerMessages.length) * (bannerIndex % bannerMessages.length)}%)`,
             transition: 'transform 0.6s ease',
           }}
         >

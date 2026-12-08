@@ -186,7 +186,6 @@ export default function CartDrawer({
   // Split test cart_trust: star rating across all products + guarantee.
   const trustVariant = useVariant('cart_trust');
   const checkoutCtaVariant = useVariant('cart_checkout_cta');
-  const totalReassuranceVariant = useVariant('cart_total_reassurance');
   const allReviews = useAllReviews();
   const reviewTotals = React.useMemo(() => {
     let count = 0, sum = 0;
@@ -201,7 +200,6 @@ export default function CartDrawer({
       // Split test: reviews + guarantee above Checkout (lib/experiments.js).
       exposeExperiment('cart_trust');
       exposeExperiment('cart_checkout_cta');
-      exposeExperiment('cart_total_reassurance');
       openedAtRef.current = Date.now();
       checkoutClickedRef.current = false;
       // A beat after the add-to-cart ping (adding opens the cart).
@@ -413,18 +411,17 @@ export default function CartDrawer({
               <span>−${codeDiscountAmount.toFixed(2)}</span>
             </div>
           )}
-          {(totalReassuranceVariant === 'shipping' || !shipsFree) && cart.length > 0 && <div style={summaryRow}><span style={{ color: T.soft }}>Shipping</span><span>{shipsFree ? 'Free' : `$${shippingCost.toFixed(2)}`}</span></div>}
-          <p style={shippingNote}>{shipsFree ? (totalReassuranceVariant === 'shipping' ? 'Taxes calculated at checkout' : 'Free shipping') : 'Taxes calculated at checkout'}</p>
+          <p style={shippingNote}>Taxes calculated at checkout</p>
           <div style={{ display: 'flex', justifyContent: 'space-between', margin: '14px 0 18px' }}>
-            <span style={S.label}>Total</span>
-            <span style={{ fontFamily: T.serif, fontWeight: 300, fontSize: 20 }}>${grandTotal.toFixed(2)}</span>
+            <span style={S.label}>Merchandise total</span>
+            <span style={{ fontFamily: T.serif, fontWeight: 300, fontSize: 20 }}>${discountedTotal.toFixed(2)}</span>
           </div>
           {trustVariant === 'trust' && cart.length > 0 && (
             <div style={trustBox}>
               {reviewTotals.count > 0 && (
                 <div><span style={{ color: T.honey, letterSpacing: '1px' }}>★★★★★</span> {reviewTotals.average.toFixed(1)} from {reviewTotals.count}+ reviews</div>
               )}
-              <div>30-day money-back guarantee · Free shipping on orders of $50+</div>
+              <div>30-day money-back guarantee</div>
             </div>
           )}
           <Link

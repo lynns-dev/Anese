@@ -16,7 +16,7 @@ import { trackCart } from '../lib/cartTracking';
 import TopBanner from './TopBanner';
 import { useVariant, exposeExperiment } from '../lib/experiments';
 import { useAllReviews } from '../lib/useReviews';
-import SaleCallout, { useActivePromo } from './SaleCallout';
+import { useActivePromo } from './SaleCallout';
 import CartExitPopup, { shouldAskCartExit } from './CartExitPopup';
 import { shippingFor, FREE_SHIPPING_THRESHOLD } from '../lib/shipping';
 
@@ -27,15 +27,12 @@ const FREE_GIFT_AT = FREE_GIFT_THRESHOLD;
 
 export default function CartDrawer({
   cart, open, onClose, remove, setQty, total, add, clear,
-  appliedDiscount, applyDiscount, clearDiscount, codeDiscountAmount, discountedTotal,
+  appliedDiscount, applyDiscount, codeDiscountAmount, discountedTotal,
 }) {
   const router = useRouter();
-  const [discountCode, setDiscountCode] = React.useState('');
   // During a holiday sale the exit popup offers the sale code, so it can't
   // swap a shopper's 20% code for a smaller one.
   const salePromo = useActivePromo();
-  const [discountMessage, setDiscountMessage] = React.useState('');
-  const [discountSubmitting, setDiscountSubmitting] = React.useState(false);
   const [shopPayReady, setShopPayReady] = React.useState(false);
   const [payError, setPayError] = React.useState('');
   const [paying, setPaying] = React.useState(false);
@@ -180,28 +177,6 @@ export default function CartDrawer({
     }
   };
 
-  React.useEffect(() => {
-    if (appliedDiscount) setDiscountCode(appliedDiscount.code);
-  }, [appliedDiscount]);
-
-  const handleApplyDiscount = async (codeArg) => {
-    // The sale callout passes its code; the Apply button passes a click event.
-    const code = typeof codeArg === 'string' ? codeArg : discountCode;
-    if (!code.trim()) return null;
-    setDiscountSubmitting(true);
-    setDiscountMessage('Checking…');
-    const data = await applyDiscount(code);
-    setDiscountSubmitting(false);
-    if (data.valid) {
-      setDiscountMessage(`Code "${data.code}" applied.`);
-    } else if (data.error) {
-      setDiscountMessage('Could not check that code — please try again.');
-    } else {
-      setDiscountMessage('That code isn’t valid.');
-      trackCart('discount_rejected', { code });
-    }
-    return data;
-  };
 
   // Cart drop-off report (lib/cartFunnel.js): opening the cart, and closing
   // it again without heading to checkout or paying — with what they were
@@ -211,9 +186,7 @@ export default function CartDrawer({
   // Split test cart_trust: star rating across all products + guarantee.
   const trustVariant = useVariant('cart_trust');
   const checkoutCtaVariant = useVariant('cart_checkout_cta');
-  const discountVisibilityVariant = useVariant('cart_discount_visibility');
   const totalReassuranceVariant = useVariant('cart_total_reassurance');
-  const [discountExpanded, setDiscountExpanded] = React.useState(false);
   const allReviews = useAllReviews();
   const reviewTotals = React.useMemo(() => {
     let count = 0, sum = 0;
@@ -228,7 +201,6 @@ export default function CartDrawer({
       // Split test: reviews + guarantee above Checkout (lib/experiments.js).
       exposeExperiment('cart_trust');
       exposeExperiment('cart_checkout_cta');
-      exposeExperiment('cart_discount_visibility');
       exposeExperiment('cart_total_reassurance');
       openedAtRef.current = Date.now();
       checkoutClickedRef.current = false;
@@ -423,22 +395,6 @@ export default function CartDrawer({
           )}
         </div>
 
-        {cart.length > 0 && (
-          <div style={{ marginTop: 16, flexShrink: 0 }}>
-            {(discountVisibilityVariant === 'control' || discountExpanded || appliedDiscount) ? (
-              <>
-                <SaleCallout appliedDiscount={appliedDiscount} onApply={handleApplyDiscount} style={{ marginBottom: 10 }} />
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <input placeholder="Discount code" value={discountCode} onChange={(e) => { setDiscountCode(e.target.value); if (appliedDiscount) clearDiscount(); setDiscountMessage(''); }} style={discountInput} />
-                  <button type="button" style={S.btnOutline} onClick={handleApplyDiscount} disabled={discountSubmitting}>Apply</button>
-                </div>
-                {discountMessage && <p style={{ fontSize: 12, color: appliedDiscount ? T.ink : '#a13d2b', marginTop: 6 }}>{discountMessage}</p>}
-              </>
-            ) : (
-              <button type="button" onClick={() => setDiscountExpanded(true)} style={{ background: 'none', border: 'none', padding: '8px 0', color: T.ink, fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>Have a discount code? Add it</button>
-            )}
-          </div>
-        )}
 
         <div style={{ borderTop: `1px solid ${T.line}`, paddingTop: 20, marginTop: 16, flexShrink: 0 }}>
           <div style={summaryRow}>
@@ -596,11 +552,6 @@ const upsellAddBtn = {
   background: 'none', padding: '8px 14px', cursor: 'pointer', fontFamily: T.sans, flexShrink: 0,
 };
 
-const discountInput = {
-  minWidth: 0,
-  flex: 1, height: 44, padding: '0 14px', border: `1px solid ${T.line}`, background: T.white,
-  fontFamily: T.sans, fontSize: 13, color: T.ink, outline: 'none', boxSizing: 'border-box',
-};
 
 const summaryRow = { display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '4px 0' };
 const shippingNote = { fontSize: 11, color: T.soft, marginTop: 8, letterSpacing: '0.02em' };

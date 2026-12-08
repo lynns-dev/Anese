@@ -205,6 +205,7 @@ export default function AdminDashboard() {
   const [discountFormMessage, setDiscountFormMessage] = React.useState('');
   const [orders, setOrders] = React.useState([]);
   const [ordersLoading, setOrdersLoading] = React.useState(true);
+  const [ordersError, setOrdersError] = React.useState('');
   const [activeTab, setActiveTab] = React.useState('dashboard');
   // The open section rides in the URL (#orders) so a refresh keeps it.
   React.useEffect(() => {
@@ -227,10 +228,15 @@ export default function AdminDashboard() {
 
   const loadOrders = React.useCallback(() => {
     setOrdersLoading(true);
+    setOrdersError('');
     fetch('/api/admin/orders')
-      .then((r) => r.json())
-      .then((data) => setOrders(data.orders || []))
-      .catch(() => {})
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Orders request failed (HTTP ${response.status}).`);
+        const data = await response.json();
+        if (!Array.isArray(data.orders)) throw new Error('The orders response was invalid.');
+        setOrders(data.orders);
+      })
+      .catch((error) => setOrdersError(error.message || 'The orders request failed.'))
       .finally(() => setOrdersLoading(false));
   }, []);
 
@@ -1105,6 +1111,11 @@ export default function AdminDashboard() {
           )}
           {ordersLoading ? (
             <p style={{ color: T.soft, fontSize: 14 }}>Loading…</p>
+          ) : ordersError ? (
+            <div role="alert">
+              <p>Could not load orders. {ordersError}</p>
+              <button type="button" onClick={loadOrders}>Retry</button>
+            </div>
           ) : visibleOrders.length === 0 ? (
             <p style={{ color: T.soft, fontSize: 14 }}>
               {orderQuery.trim() ? 'No orders match that search (searches the last 30 days).' : 'No orders to show.'}

@@ -1,5 +1,6 @@
 import { exposedExperiments } from '../lib/experiments';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { paymentFetch } from '../lib/paymentFetch';
 import { T } from '../lib/theme';
 let stripeScript;
@@ -17,7 +18,7 @@ function loadStripe() {
 }
 const orderKey = p => JSON.stringify([p.amount, p.items, p.email, p.shipping, p.discountCode, p.freeShipping, p.shippingProtection]);
 const contact = shipping => ({ name: shipping.name || `${shipping.firstName || ''} ${shipping.lastName || ''}`.trim(), address: { line1: shipping.address, line2: shipping.apt || '', city: shipping.city, state: shipping.state, postal_code: shipping.zip, country: 'US' } });
-export default function StripeCheckoutButton({ getPayload, disabled, onError, onBusy, onReady, submitRef }) {
+export default function StripeCheckoutButton({ getPayload, disabled, onError, onBusy, onReady, submitRef, expressHost = null, openDelay = 0 }) {
   const [failed, setFailed] = React.useState(false);
   const [expressAvailable, setExpressAvailable] = React.useState(false);
   const paymentMount = React.useRef(null);
@@ -28,18 +29,30 @@ export default function StripeCheckoutButton({ getPayload, disabled, onError, on
   const attempted = React.useRef(false);
   const confirming = React.useRef(false);
   const latest = React.useRef(null);
-  latest.current = { getPayload, onError, onBusy, onReady };
+  latest.current = { getPayload, onError, onBusy, onReady, disabled };
   const enabled = process.env.NEXT_PUBLIC_STRIPE_CHECKOUT_ENABLED === 'true';
   const stop = () => {
     version.current++; checkout.current?.destroy(); checkout.current = null;
     snapshot.current = null; if (submitRef) submitRef.current = null;
     setExpressAvailable(false); latest.current.onReady?.(false);
   };
-  React.useEffect(() => () => { version.current++; checkout.current?.destroy(); if (submitRef) submitRef.current = null; latest.current.onReady?.(false); }, []);
+  React.useEffect(() => () => {
+    version.current++; checkout.current?.destroy(); checkout.current = null;
+    snapshot.current = null; attempted.current = false;
+    if (submitRef) submitRef.current = null;
+    latest.current.onReady?.(false);
+  }, [submitRef]);
   React.useEffect(() => {
     if (!enabled || confirming.current) return;
     if (snapshot.current && snapshot.current !== orderKey(getPayload())) { stop(); attempted.current = false; }
-    if (!attempted.current && !disabled) { attempted.current = true; open(); }
+    if (!attempted.current && !disabled) {
+      if (openDelay > 0) {
+        const timer = setTimeout(() => { attempted.current = true; open(); }, openDelay);
+        return () => clearTimeout(timer);
+      }
+      attempted.current = true;
+      open();
+    }
   });
   async function open() {
     const run = ++version.current;
@@ -48,7 +61,8 @@ export default function StripeCheckoutButton({ getPayload, disabled, onError, on
     try {
       const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
       if (!key) throw new Error('Payment fields are temporarily unavailable.');
-      const payload = { ...getPayload(), experiments: exposedExperiments(), experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop' };
+      const { billing: _billing, ...serverPayload } = latest.current.getPayload();
+      const payload = { ...serverPayload, experiments: exposedExperiments(), experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop' };
       snapshot.current = orderKey(payload);
       const Stripe = await loadStripe();
       if (run !== version.current) return;
@@ -70,11 +84,16 @@ export default function StripeCheckoutButton({ getPayload, disabled, onError, on
       payment.on('ready', () => { if (run === version.current) latest.current.onReady?.(true); });
       express.on('ready', event => { if (run === version.current) setExpressAvailable(!!event.availablePaymentMethods && Object.values(event.availablePaymentMethods).some(Boolean)); });
       async function confirm(expressCheckoutConfirmEvent) {
-        if (run !== version.current || confirming.current || disabled) return;
-        if (snapshot.current !== orderKey(latest.current.getPayload())) { stop(); attempted.current = false; return; }
+        if (run !== version.current || confirming.current || latest.current.disabled) return;
+        const current = latest.current.getPayload();
+        if (current.billing && ![current.billing.name, current.billing.address, current.billing.city, current.billing.state, current.billing.zip].every(value => value?.trim())) {
+          latest.current.onError?.('Enter your complete billing address or use your shipping address.');
+          return;
+        }
+        if (snapshot.current !== orderKey(current)) { stop(); attempted.current = false; return; }
         confirming.current = true; latest.current.onBusy?.(true); latest.current.onError?.('');
         try {
-          const result = await loaded.actions.confirm({ billingAddress: contact(payload.shipping), ...(expressCheckoutConfirmEvent ? { expressCheckoutConfirmEvent } : {}) });
+          const result = await loaded.actions.confirm({ billingAddress: contact(current.billing || current.shipping), ...(expressCheckoutConfirmEvent ? { expressCheckoutConfirmEvent } : {}) });
           if (result.type === 'error') throw new Error(result.error.message);
           window.location.assign(`/stripe-return?session_id=${encodeURIComponent(result.session.id)}`);
         } catch (error) { latest.current.onError?.(error.message || 'Payment could not complete. Please try again.'); }
@@ -89,13 +108,18 @@ export default function StripeCheckoutButton({ getPayload, disabled, onError, on
     }
   }
   if (!enabled) return null;
-  return <div style={{ width: '100%', marginTop: 20 }}>
+  const expressBlock = (
     <div style={{ display: expressAvailable ? 'block' : 'none', marginBottom: 20 }}>
       <p style={{ fontSize: 12, color: T.soft, textAlign: 'center', margin: '0 0 10px' }}>Express checkout</p>
       <div ref={expressMount} />
-      <p style={{ fontSize: 12, color: T.soft, textAlign: 'center', margin: '14px 0 0' }}>or pay by card</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 0', color: T.soft, fontSize: 12 }}>
+        <span style={{ flex: 1, height: 1, background: T.line }} /><span>OR</span><span style={{ flex: 1, height: 1, background: T.line }} />
+      </div>
     </div>
-    <div style={{ border: `1.5px solid ${T.ink}`, borderRadius: 14, background: '#fff', overflow: 'hidden' }}>
+  );
+  return <div style={{ width: '100%', marginTop: expressHost ? 0 : 20 }}>
+    {expressHost ? createPortal(expressBlock, expressHost) : expressBlock}
+    <div style={{ border: expressHost ? '1px solid #aaa' : `1.5px solid ${T.ink}`, borderRadius: expressHost ? 6 : 14, background: '#fff', overflow: 'hidden' }}>
       <div style={{ padding: 18, borderBottom: `1px solid ${T.line}`, fontWeight: 700, fontSize: 16 }}>Credit or Debit Card</div>
       <div style={{ padding: '16px 18px' }}>
         <div ref={paymentMount} style={{ minHeight: 108 }} />

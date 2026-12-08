@@ -2,7 +2,7 @@ import React from 'react';
 import SaleCallout from './SaleCallout';
 import { T } from '../lib/theme';
 
-export default function CheckoutDiscount({ discountCode, setDiscountCode, discountMessage, setDiscountMessage, appliedDiscount, clearDiscount, handleApplyDiscount }) {
+export default function CheckoutDiscount({ discountCode, setDiscountCode, discountMessage, setDiscountMessage, appliedDiscount, clearDiscount, handleApplyDiscount, hidePromotion = false }) {
   const id = React.useId();
   const pending = discountMessage === 'Checking…';
   const failed = Boolean(discountMessage && /not valid|isn.t valid|no longer valid|could not|couldn.t|expired|enter a|order total changed|reapply.*discount|discount.*error/i.test(discountMessage));
@@ -16,7 +16,7 @@ export default function CheckoutDiscount({ discountCode, setDiscountCode, discou
     setDiscountMessage('Discount removed.');
   };
   return <div style={{ marginTop: 6 }}>
-    <SaleCallout appliedDiscount={appliedDiscount} onApply={handleApplyDiscount} style={{ marginBottom: 10 }} />
+    {!hidePromotion && <SaleCallout appliedDiscount={appliedDiscount} onApply={handleApplyDiscount} style={{ marginBottom: 10 }} />}
     {appliedDiscount && <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
       <span style={{ fontSize: 13, color: T.ink }}><strong>{appliedDiscount.code}</strong> applied</span>
       <button type="button" onClick={remove} disabled={pending} aria-label={`Remove discount code ${appliedDiscount.code}`} style={{ border: 0, background: 'transparent', textDecoration: 'underline', color: T.ink, cursor: 'pointer', padding: '8px 0 8px 12px', minHeight: 44, fontSize: 13 }}>Remove</button>

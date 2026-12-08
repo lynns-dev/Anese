@@ -891,21 +891,6 @@ export default function CheckoutPage() {
                   <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={bigInput} simplified />
                 </div>
 
-                {addressEntered && (
-                  <div style={{ marginTop: 26 }}>
-                    <p style={fieldGroupLabel}>Shipping method</p>
-                    <div style={{ display: 'grid', gap: 10 }}>
-                      <div style={shipMethod}>
-                        <span>
-                          <strong>Standard Shipping</strong>
-                          <span style={shipMethodDescription}>3–5 business days after order placed</span>
-                        </span>
-                        <strong style={shipMethodPrice}>{standardShippingCost === 0 ? 'Free' : `$${standardShippingCost.toFixed(2)}`}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 <div style={{ marginTop: 26 }}>
                   <p style={fieldGroupLabel}>Country</p>
                   <select value="United States" readOnly style={{ ...bigInput, color: T.soft }}>
@@ -1252,13 +1237,6 @@ const featuredReviewsWrap = { marginTop: 28, paddingTop: 24, borderTop: `1px sol
 const featuredReviewCard = { padding: 16, border: `1.5px solid ${T.line}`, borderRadius: 14, background: T.paper, marginTop: 12 };
 const carouselDots = { display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 };
 const carouselDot = { width: 6, height: 6, borderRadius: '50%' };
-const shipMethod = {
-  display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'start',
-  gap: 10, padding: '14px 12px', border: `1.5px solid ${T.ink}`,
-  borderRadius: 14, fontSize: 14, lineHeight: 1.4,
-};
-const shipMethodDescription = { display: 'block', marginTop: 4, fontSize: 12, color: T.soft };
-const shipMethodPrice = { whiteSpace: 'nowrap', textAlign: 'right' };
 const errorText = { color: '#a13d2b', fontSize: 13, marginTop: 16 };
 const summaryItem = { display: 'flex', alignItems: 'center', gap: 14, padding: '12px 0' };
 const summaryImgWrap = { position: 'relative', width: 48, height: 48, flexShrink: 0, overflow: 'hidden', border: `1px solid ${T.line}`, background: T.white };

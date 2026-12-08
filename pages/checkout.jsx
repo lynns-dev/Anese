@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import ProductVisual from '../components/ProductVisual';
 import AddressFields from '../components/AddressFields';
+import { isPuertoRicoAddress, puertoRicoShippingAddressError } from '../lib/puertoRicoShipping';
 import { useCart } from '../lib/useCart';
 import {
   createSquareCard, tokenizeSquareCard,
@@ -433,7 +434,9 @@ export default function CheckoutPage() {
     };
   }, [step]);
 
-  const addressEntered = Boolean(shipping.address.trim() && shipping.city.trim() && shipping.state && shipping.zip.trim());
+  const puertoRico = isPuertoRicoAddress(shipping);
+  const shippingAddressError = puertoRicoShippingAddressError(shipping);
+  const addressEntered = !shippingAddressError && Boolean(shipping.address.trim() && shipping.city.trim() && shipping.state && shipping.zip.trim());
   // Computed here (rather than down with subtotal/discountTotal below) so
   // it's in scope for the wallet-mount effects right after, which now
   // depend on it — see those effects' comments for why.
@@ -701,6 +704,7 @@ export default function CheckoutPage() {
   const handleWalletPay = async (methodRef, label) => {
     setError('');
     const { email, shipping } = latestRef.current;
+    if (shippingAddressError) { setError(shippingAddressError); return; }
     const addrOk = Boolean(shipping.address.trim() && shipping.city.trim() && shipping.state && shipping.zip.trim());
     if (!email.trim() || !addrOk) {
       setError(`Enter your email and shipping address before paying with ${label}.`);
@@ -829,10 +833,12 @@ export default function CheckoutPage() {
             <select id="checkout-country" aria-label="Country/Region" defaultValue="United States" style={{ ...oneInput, marginBottom: 8 }}>
               <option>United States</option>
             </select>
-            <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={oneInput} simplified />
+            <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={oneInput} simplified allowPuertoRico />
+            {shippingAddressError && shipping.zip.length >= 5 && shipping.state && <p role="alert">{shippingAddressError}</p>}
             <h3 style={oneLabel}>Shipping method</h3>
+            {puertoRico && <p style={{ color: T.soft, fontSize: 13, marginBottom: 10 }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
             <div style={{ border: '1px solid #b8b8b8', borderRadius: 6, padding: '13px 12px', background: '#fafafa', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              {addressEntered ? <><span>Standard shipping</span><strong>{shippingCost === 0 ? 'Free' : `${shippingCost.toFixed(2)}`}</strong></> : <span>Enter your shipping address to see available shipping methods.</span>}
+              {addressEntered ? <><span>{puertoRico ? 'Standard shipping to Puerto Rico' : 'Standard shipping'}</span><strong>{shippingCost === 0 ? 'Free' : `${shippingCost.toFixed(2)}`}</strong></> : <span>Enter your shipping address to see available shipping methods.</span>}
             </div>
           </section>
 
@@ -854,7 +860,7 @@ export default function CheckoutPage() {
               Use shipping address as billing address
             </label>
             {!sameBilling && <div style={{ marginTop: 12 }}>
-              <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified />
+              <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified allowPuertoRico />
             </div>}
           </section>
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
@@ -976,7 +982,9 @@ export default function CheckoutPage() {
 
                 <div style={{ marginTop: 30 }}>
                   <p style={fieldGroupLabel}>Shipping address</p>
-                  <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={bigInput} simplified />
+                  <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={bigInput} simplified allowPuertoRico />
+                  {shippingAddressError && shipping.zip.length >= 5 && shipping.state && <p role="alert">{shippingAddressError}</p>}
+                  {puertoRico && <p style={{ color: T.soft, fontSize: 13 }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
                 </div>
 
                 <div style={{ marginTop: 26 }}>

@@ -18,6 +18,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      { source: '/collections/anese', destination: '/shop', permanent: true },
       // The 6oz jar was discontinued — send old links (ads, emails,
       // bookmarks) to the 4oz page instead of a 404.
       { source: '/product/that-booty-tho-6oz', destination: '/product/that-booty-tho', permanent: true },

@@ -5,10 +5,13 @@ import { useRouter } from 'next/router';
 import Seo from '../../components/Seo';
 import { useCart } from '../../lib/useCart';
 import { fbTrack } from '../../lib/fbPixel';
-import { shippingFor } from '../../lib/shipping';
-import { BOOTY_DUO_AD_OFFER as duo, BOOTY_DUO_AD_OFFER_PATH as path, BOOTY_DUO_AD_PERCENT_OFF as percentOff } from '../../lib/products';
+import { FREE_SHIPPING_THRESHOLD, shippingFor } from '../../lib/shipping';
+import { BOOTY_DUO_AD_OFFER as duo, BOOTY_DUO_AD_OFFER_PATH as path, BOOTY_DUO_AD_PERCENT_OFF as percentOff, getProductById } from '../../lib/products';
 
 const money = (amount) => `$${amount.toFixed(2)}`;
+const scrub = getProductById('that-booty-tho');
+const mask = getProductById('down-with-the-thickness');
+const scrubBasics = 'Finely milled walnut grain buffs away rough, uneven texture. Shea, jojoba and rosehip help leave skin feeling soft after you rinse.';
 
 export default function BootyDuoOffer() {
   const router = useRouter();
@@ -39,6 +42,7 @@ export default function BootyDuoOffer() {
   };
 
   const shipping = shippingFor(duo.price);
+  const shippingNote = shipping > 0 ? `${money(shipping)} standard shipping for one Duo.` : 'Free standard shipping for one Duo.';
 
   return (
     <>
@@ -51,7 +55,8 @@ export default function BootyDuoOffer() {
             <div className="pitch">
               <p className="eyebrow">{percentOff}% off · Online offer</p>
               <h1 id="duo-title">The Booty Duo</h1>
-              <p className="intro">A walnut scrub and a pink collagen mask. Two steps for softer-feeling skin.</p>
+              <p className="intro">{duo.description}</p>
+              <p className="facts">{duo.size} <span aria-hidden="true">·</span> Cruelty-free</p>
               <div className="price">
                 <del aria-label={`Regular price ${money(duo.originalPrice)}`}>{money(duo.originalPrice)}</del>
                 <strong aria-label={`Offer price ${money(duo.price)}`}>{money(duo.price)}</strong>
@@ -59,17 +64,59 @@ export default function BootyDuoOffer() {
               </div>
               <button type="button" onClick={buy} disabled={!hydrated || busy}>{busy ? 'Opening checkout…' : 'Get the Booty Duo'}</button>
               {error && <p role="alert">Checkout didn’t open. Please try again.</p>}
-              <p className="finePrint">No code needed.{shipping > 0 ? ` ${money(shipping)} standard shipping for one Duo.` : ' Free standard shipping for one Duo.'}</p>
+              <p className="finePrint">No code needed. {shippingNote}</p>
             </div>
             <img src={duo.images[0]} alt="The Anese Booty Duo: That Booty Tho. walnut scrub and Down with the Thickness. pink collagen mask" className="heroImage" fetchPriority="high" />
           </section>
           <section className="routine" aria-labelledby="routine-title">
-            <p className="eyebrow">Both jars included</p>
+            <p className="eyebrow">What’s inside · Both jars included</p>
             <h2 id="routine-title">Scrub first. Mask next.</h2>
             <div className="steps">
-              <article><h3>01 · That Booty Tho.</h3><p>Gently buff away rough texture with the walnut-grain scrub, then rinse.</p></article>
-              <article><h3>02 · Down with the Thickness.</h3><p>Follow with the pink collagen booty mask to leave skin feeling soft.</p></article>
+              <article>
+                <img src={scrub.images[0]} alt={scrub.name} width="90" height="90" loading="lazy" />
+                <div>
+                  <p className="eyebrow">01 · Walnut body scrub</p>
+                  <h3>{scrub.name}</h3>
+                  <p>{scrubBasics}</p>
+                </div>
+              </article>
+              <article>
+                <img src={mask.images[0]} alt={mask.name} width="90" height="90" loading="lazy" />
+                <div>
+                  <p className="eyebrow">02 · Pink collagen mask</p>
+                  <h3>{mask.name}</h3>
+                  <p>{mask.description} Use it after the scrub or on its own for softer-feeling skin.</p>
+                </div>
+              </article>
             </div>
+          </section>
+          <section className="details" aria-labelledby="details-title">
+            <p className="eyebrow">The shower routine</p>
+            <h2 id="details-title">How to use the Duo</h2>
+            <ol>
+              <li><strong>Scrub in the shower.</strong> On wet skin, massage a small scoop onto your butt, thighs or hips in gentle circles, then rinse. Use the scrub 2–3 times a week.</li>
+              <li><strong>Follow with the mask.</strong> Smooth on the pink collagen mask after you rinse, or use it on its own.</li>
+            </ol>
+            <details>
+              <summary>What are the featured ingredients?</summary>
+              <p><b>{scrub.name}</b> {scrub.ingredients}.</p>
+              <p><b>{mask.name}</b> A creamy pink collagen mask.</p>
+            </details>
+            <details>
+              <summary>Can I use the Duo on my thighs and hips?</summary>
+              <p>Yes. Both products are made for your butt, thighs and hips.</p>
+            </details>
+            <details>
+              <summary>How much is shipping?</summary>
+              <p>{shippingNote} Standard shipping is free on orders of {money(FREE_SHIPPING_THRESHOLD)} or more.</p>
+            </details>
+          </section>
+          <section className="lastCall" aria-labelledby="offer-title">
+            <p className="eyebrow">{percentOff}% off the regular Duo price</p>
+            <h2 id="offer-title">Both jars for {money(duo.price)}</h2>
+            <button type="button" onClick={buy} disabled={!hydrated || busy}>{busy ? 'Opening checkout…' : 'Get the Booty Duo'}</button>
+            {error && <p role="alert">Checkout didn’t open. Please try again.</p>}
+            <p className="finePrint">No code needed. {shippingNote}</p>
           </section>
         </main>
         <footer><Link href="/shipping">Shipping</Link><Link href="/returns">Returns</Link><Link href="/privacy">Privacy</Link></footer>
@@ -83,6 +130,8 @@ export default function BootyDuoOffer() {
         .eyebrow { margin:0 0 12px; font:650 11px/1.4 Inter, sans-serif; letter-spacing:.17em; text-transform:uppercase; color:#72453c; }
         h1,h2 { margin:0; font:500 clamp(42px,6.7vw,80px)/.99 'Source Serif 4', Georgia,serif; letter-spacing:-.047em; }
         .intro { max-width:32ch; color:#3d3330; font-size:17px; line-height:1.55; margin:18px 0; }
+        .facts { color:#5f514c; font-size:13px; margin:0; }
+        .facts span { margin:0 4px; }
         .price { display:flex; gap:12px; align-items:center; margin:20px 0 15px; }
         del { color:#705e58; font-size:16px; }
         strong { font-size:clamp(23px,4vw,31px); }
@@ -94,9 +143,23 @@ export default function BootyDuoOffer() {
         .routine { max-width:1130px; margin:auto; padding:33px 32px 44px; }
         h2 { font-size:clamp(30px,5vw,45px); }
         .steps { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:19px; }
-        article { padding:18px; background:#f4e7e0; border-radius:4px; }
-        h3 { font-size:15px; margin:0 0 7px; }
+        article { padding:18px; background:#f4e7e0; border-radius:4px; display:grid; grid-template-columns:90px minmax(0,1fr); gap:16px; align-items:start; }
+        article img { object-fit:cover; border-radius:3px; background:#edddd5; }
+        h3 { font-size:19px; margin:0 0 7px; }
         article p { font-size:14px; line-height:1.5; margin:0; }
+        article .eyebrow { font-size:10px; margin:0 0 5px; }
+        .details { max-width:1130px; margin:auto; padding:28px 32px 44px; border-top:1px solid #eee0dc; }
+        .details ol { margin:20px 0; padding-left:22px; max-width:68ch; }
+        .details li,.details details p { font-size:15px; line-height:1.6; }
+        .details li + li { margin-top:9px; }
+        .details strong { font-size:inherit; }
+        details { max-width:68ch; border-top:1px solid #eee0dc; }
+        details:last-child { border-bottom:1px solid #eee0dc; }
+        details summary { cursor:pointer; padding:13px 0; font-weight:650; }
+        details summary:focus-visible { outline:2px solid #432925; outline-offset:3px; }
+        details p { margin:0 0 13px; }
+        .lastCall { padding:44px 18px; text-align:center; background:#f4e7e0; }
+        .lastCall button { margin:20px auto 0; }
         footer { display:flex; flex-wrap:wrap; justify-content:center; gap:18px; border-top:1px solid #eee0dc; padding:19px 24px; font-size:13px; }
         @media (max-width:700px) {
           .offerHeader { padding:9px; }
@@ -105,8 +168,10 @@ export default function BootyDuoOffer() {
           .pitch { order:1; }
           .intro { font-size:15px; margin:9px 0; }
           .price { margin:10px 0; }
-          .routine { padding:28px 18px; }
+          .routine,.details { padding:28px 18px; }
           .steps { grid-template-columns:1fr; }
+          article { padding:14px; grid-template-columns:72px minmax(0,1fr); gap:12px; }
+          article img { width:72px; height:72px; }
         }
       `}</style>
     </>

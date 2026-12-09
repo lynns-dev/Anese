@@ -88,9 +88,10 @@ export default function DeferredStripePayment({ getPayload, getBillingAddress, s
       };
       checkTotal();
       payment = sdk.createPaymentElement({
-        layout: 'tabs', fields: { billingDetails: { name: 'never', address: 'never' } },
-        // The express element above the form handles eligible Apple/Google wallets.
-        ...(process.env.NEXT_PUBLIC_STRIPE_EXPRESS_EARLY_ENABLED !== 'false' ? { wallets: { applePay: 'never', googlePay: 'never' } } : {}),
+        // Show every eligible Stripe method without a separate More menu.
+        // A shortcut in the express row isn't a prerequisite for availability.
+        layout: { type: 'accordion', defaultCollapsed: false, radios: 'if_multiple', visibleAccordionItemsCount: 0 },
+        fields: { billingDetails: { name: 'never', address: 'never' } },
       });
       payment.on('loaderror', e => fail(e.error?.message || 'Payment fields could not connect. Please retry.'));
       payment.on('ready', () => {

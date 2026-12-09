@@ -7,12 +7,18 @@ import { validateCheckout } from '../../../lib/validateCheckout';
 import { walletSessionFields } from '../../../lib/stripeExpressCheckout';
 import { getBrowserContext } from '../../../lib/metaCapi';
 import { stripeCheckoutEnabled, stripeKV } from '../../../lib/stripeCheckout';
+
+// Both branded storefronts serve checkout. Keep the configured origin as
+// the payment identity so existing Stripe webhooks remain valid.
+const storefrontOrigins = new Set(['https://aneseskin.com', 'https://www.anese.co']);
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
   if (!stripeCheckoutEnabled()) return res.status(503).json({ error: 'Stripe checkout is not available.' });
   try {
     const origin = new URL(process.env.STRIPE_CHECKOUT_ORIGIN).origin;
-    if (req.headers.origin !== origin) return res.status(403).json({ error: 'Checkout request origin not allowed.' });
+    const requestOrigin = req.headers.origin;
+    const sameStoreAlias = storefrontOrigins.has(origin) && storefrontOrigins.has(requestOrigin) && req.headers.host === new URL(requestOrigin).host;
+    if (req.headers.origin !== origin && !sameStoreAlias) return res.status(403).json({ error: 'Checkout request origin not allowed.' });
     const body = req.body || {};
     const express = body.checkoutFlow === 'express';
     if (express && process.env.STRIPE_EXPRESS_EARLY_ENABLED === 'false') return res.status(503).json({ error: 'Express checkout is not available.' });
@@ -33,7 +39,7 @@ export default async function handler(req, res) {
     const experimentAttribution = experimentTrackingExcluded ? null : snapshotExperimentAttribution(body.experiments, visitorIdFrom(req) || body.sessionId, body.experimentDevice);
     const pending = { experimentTrackingExcluded, experimentAttribution, origin, amount: quote.total, items: quote.items, email: express ? null : body.email, shipping: express ? null : body.shipping, ...(express ? { express: true } : {}), eventId: body.eventId, url: body.url, attribution: body.attribution, sessionId: body.sessionId, shippingProtection: Number(body.shippingProtection || 0), browser: getBrowserContext(req) };
     await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify(pending), 'EX', 60 * 60 * 24 * 30]);
-    const session = await getStripe().checkout.sessions.create({ mode: 'payment', ui_mode: 'elements', allowed_payment_method_types: ['card', 'link'], client_reference_id: reference, ...(express ? { ...walletFields, expires_at: Math.floor(Date.now() / 1000) + 35 * 60 } : { customer_email: body.email, line_items: [{ price_data: { currency: 'usd', unit_amount: Math.round(quote.total * 100), product_data: { name: 'Your order', description: quote.items.map(i => `${i.quantity} × ${i.name}`).join(', ').slice(0, 500) } }, quantity: 1 }] }), return_url: `${origin}/stripe-return?session_id={CHECKOUT_SESSION_ID}`, metadata: { reference, origin }, payment_intent_data: { metadata: { reference, origin } } }, { idempotencyKey: reference, apiVersion: '2026-10-28.endive' });
+    const session = await getStripe().checkout.sessions.create({ mode: 'payment', ui_mode: 'elements', allowed_payment_method_types: ['card', 'link'], client_reference_id: reference, ...(express ? { ...walletFields, expires_at: Math.floor(Date.now() / 1000) + 35 * 60 } : { customer_email: body.email, line_items: [{ price_data: { currency: 'usd', unit_amount: Math.round(quote.total * 100), product_data: { name: 'Your order', description: quote.items.map(i => `${i.quantity} × ${i.name}`).join(', ').slice(0, 500) } }, quantity: 1 }] }), return_url: `${requestOrigin}/stripe-return?session_id={CHECKOUT_SESSION_ID}`, metadata: { reference, origin }, payment_intent_data: { metadata: { reference, origin } } }, { idempotencyKey: reference, apiVersion: '2026-10-28.endive' });
     await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify({ ...pending, stripeSessionId: session.id }), 'EX', 60 * 60 * 24 * 30]);
     res.status(200).json({ clientSecret: session.client_secret });
   } catch (e) { console.error('Stripe checkout session failed:', e.message); res.status(500).json({ error: 'Could not start secure checkout. Please refresh and try again.' }); }

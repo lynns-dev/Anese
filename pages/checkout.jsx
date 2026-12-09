@@ -1,5 +1,6 @@
 import OnePageCheckout from '../components/OnePageCheckout';
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
+import DeferredStripePayment from '../components/DeferredStripePayment';
 import ExpressStripeCheckout from '../components/ExpressStripeCheckout';
 import CheckoutDiscount from '../components/CheckoutDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
@@ -297,9 +298,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [sameBilling, setSameBilling] = React.useState(true);
   const [billing, setBilling] = React.useState(EMPTY_ADDRESS);
-  const [stripeExpressHost, setStripeExpressHost] = React.useState(null);
   const [stripeReady, setStripeReady] = React.useState(false);
-  const [earlyExpressAvailable, setEarlyExpressAvailable] = React.useState(false);
   const stripeSubmitRef = React.useRef(null);
   const [error, setError] = React.useState('');
   const clearDiscount = React.useCallback(() => {
@@ -376,8 +375,8 @@ export default function CheckoutPage() {
     if (!firstTimeToday(`checkout_start:cart:${cartSignature(cart)}`)) return;
     const eventId = generateEventId();
     fbTrack('InitiateCheckout', {
-      content_ids: cart.map((i) => i.catalogId || i.id),
-      contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity })),
+      content_ids: cart.map((i) => i.id),
+      contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
       value: total,
       currency: 'USD',
       num_items: cart.reduce((s, i) => s + i.quantity, 0),
@@ -389,8 +388,8 @@ export default function CheckoutPage() {
         event: 'checkout_start',
         eventId,
         value: total,
-        contentIds: cart.map((i) => i.catalogId || i.id),
-        contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity })),
+        contentIds: cart.map((i) => i.id),
+        contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
         url: window.location.href,
         sessionId: getSessionId(),
         ...getIdentity(),
@@ -690,8 +689,8 @@ export default function CheckoutPage() {
       eventId: purchaseEventId,
       orderId: data.id,
       amount: grandTotal,
-      contentIds: cart.map((i) => i.catalogId || i.id),
-      contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity, item_price: i.price })),
+      contentIds: cart.map((i) => i.id),
+      contents: cart.map((i) => ({ id: i.id, quantity: i.quantity, item_price: i.price })),
     }));
     clearCheckoutProgress();
     await router.push('/success');
@@ -807,7 +806,6 @@ export default function CheckoutPage() {
     const oneInput = { ...bigInput, height: 52, padding: '0 13px', border: '1px solid #aaa', borderRadius: 6 };
     const section = { marginTop: 24 };
     const oneLabel = { fontSize: 14, margin: '16px 0 8px', fontWeight: 600, color: T.ink };
-    const optionalBilling = !sameBilling ? billing : undefined;
     return (
       <OnePageCheckout total={grandTotal} summary={<OrderItemsPanel cart={cart} subtotal={subtotal} discountTotal={discountTotal}
         codeDiscountAmount={codeDiscountAmount} appliedDiscount={appliedDiscount} shippingCost={shippingCost} addressEntered={addressEntered}
@@ -820,9 +818,8 @@ export default function CheckoutPage() {
           await stripeSubmitRef.current?.();
         }}>
           <ExpressStripeCheckout amount={discountedTotal + standardShippingCost} items={cart} discountCode={appliedDiscount?.code || ''}
-            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting} onAvailable={setEarlyExpressAvailable}
+            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting}
             getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-          <div ref={setStripeExpressHost} hidden={earlyExpressAvailable} />
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={stepTitle}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
@@ -850,15 +847,12 @@ export default function CheckoutPage() {
           <section style={section} aria-labelledby="checkout-payment">
             <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
             <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
-            {stripeAddressReady ? <StripeCheckoutButton
+            <DeferredStripePayment
               submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
-              expressHost={stripeExpressHost} openDelay={650}
-              getPayload={() => ({ amount: grandTotal, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
-                billing: optionalBilling, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, shippingProtection: 0,
+              getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
+              getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
+                discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
                 eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-              : <div style={{ border: '1px solid #b8b8b8', borderRadius: 6, padding: 13, background: '#fafafa' }}>
-                <strong>Credit or debit card</strong><p style={{ color: T.soft, margin: '5px 0 0', fontSize: 13 }}>Enter your email and delivery address to load secure payment and available wallets.</p>
-              </div>}
             <h3 style={oneLabel}>Billing address</h3>
             <label style={{ ...checkboxLabel, marginTop: 0 }}>
               <input type="checkbox" checked={sameBilling} onChange={(e) => setSameBilling(e.target.checked)} />

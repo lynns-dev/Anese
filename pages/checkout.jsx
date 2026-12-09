@@ -1,5 +1,6 @@
 import OnePageCheckout from '../components/OnePageCheckout';
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
+import ExpressStripeCheckout from '../components/ExpressStripeCheckout';
 import CheckoutDiscount from '../components/CheckoutDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
 import ShopPayWallet from '../components/ShopPayWallet';
@@ -298,6 +299,7 @@ export default function CheckoutPage() {
   const [billing, setBilling] = React.useState(EMPTY_ADDRESS);
   const [stripeExpressHost, setStripeExpressHost] = React.useState(null);
   const [stripeReady, setStripeReady] = React.useState(false);
+  const [earlyExpressAvailable, setEarlyExpressAvailable] = React.useState(false);
   const stripeSubmitRef = React.useRef(null);
   const [error, setError] = React.useState('');
   const clearDiscount = React.useCallback(() => {
@@ -817,7 +819,10 @@ export default function CheckoutPage() {
           setError('');
           await stripeSubmitRef.current?.();
         }}>
-          <div ref={setStripeExpressHost} />
+          <ExpressStripeCheckout amount={discountedTotal + standardShippingCost} items={cart} discountCode={appliedDiscount?.code || ''}
+            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting} onAvailable={setEarlyExpressAvailable}
+            getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+          <div ref={setStripeExpressHost} hidden={earlyExpressAvailable} />
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={stepTitle}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}

@@ -221,6 +221,11 @@ function ReviewsCarousel({ reviews }) {
 }
 
 export default function CheckoutPage() {
+  const walletBoot = React.useMemo(() => {
+    let settle;
+    const mounted = new Promise(resolve => { settle = resolve; });
+    return { mounted, settle };
+  }, []);
   const router = useRouter();
   const { cart, total, hydrated, clear, appliedDiscount, applyDiscount, clearDiscount: clearCartDiscount, codeDiscountAmount, discountedTotal } = useCart();
 
@@ -818,7 +823,7 @@ export default function CheckoutPage() {
           await stripeSubmitRef.current?.();
         }}>
           <ExpressStripeCheckout amount={discountedTotal + standardShippingCost} items={cart} discountCode={appliedDiscount?.code || ''}
-            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting}
+            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting} onSettled={walletBoot.settle}
             getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={stepTitle}>Contact</h1>
@@ -847,7 +852,7 @@ export default function CheckoutPage() {
           <section style={section} aria-labelledby="checkout-payment">
             <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
             <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
-            <DeferredStripePayment
+            <DeferredStripePayment walletMounted={walletBoot.mounted}
               submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
               getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
               getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },

@@ -81,9 +81,9 @@ await route.evaluate();
 const fulfill = await src('lib/stripeCheckout.js');
 await fulfill.link(link);
 await fulfill.evaluate();
-const start = async (body, requestOrigin = origin) => {
+const start = async (body, requestOrigin = origin, host = new URL(requestOrigin).host) => {
   const res = { status(code) { this.code = code; return this; }, json(data) { this.data = data; return this; } };
-  await route.namespace.default({ method: 'POST', headers: { origin: requestOrigin }, body }, res);
+  await route.namespace.default({ method: 'POST', headers: { origin: requestOrigin, host }, body }, res);
   return res;
 };
 
@@ -130,3 +130,12 @@ assert.equal(orders[0].shipping.phone, '555-0100');
 await complete(paid, {});
 assert.equal(orders.length, 1, 'a replay records no extra order');
 console.log('PASS: early wallet session, canonical total, domestic delivery, no contact on creation, unchanged card gate, paid wallet fulfillment and replay guard.');
+
+env.STRIPE_CHECKOUT_ORIGIN = 'https://aneseskin.com';
+delete env.STRIPE_EXPRESS_EARLY_ENABLED;
+assert.equal((await start({ ...blankForm, checkoutFlow: 'express' }, 'https://www.anese.co')).code, 200);
+assert.equal(created.at(-1).params.return_url, 'https://www.anese.co/stripe-return?session_id={CHECKOUT_SESSION_ID}');
+assert.equal(created.at(-1).params.metadata.origin, 'https://aneseskin.com', 'same store keeps webhook identity');
+assert.equal((await start({ ...blankForm, checkoutFlow: 'express' }, 'https://www.anese.co', 'unrelated.example.test')).code, 403);
+assert.equal((await start({ ...blankForm, checkoutFlow: 'express' }, 'https://unrelated.example.test')).code, 403);
+console.log('PASS: both verified Anese storefronts use their own return address; Stripe sees the original webhook identity.');

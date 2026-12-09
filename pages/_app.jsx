@@ -1,3 +1,4 @@
+import LiveShopChat from '../components/LiveShopChat';
 import React from 'react';
 import { useRouter } from 'next/router';
 import LoadingScreen from '../components/LoadingScreen';
@@ -242,6 +243,7 @@ export default function App({ Component, pageProps }) {
   return (
     <CartProvider>
       <Tracking />
+      <LiveShopChat />
       {router.pathname.startsWith('/admin') && <AdminFonts />}
       {loading && <LoadingScreen />}
       <div key={router.asPath} className="page-fade">

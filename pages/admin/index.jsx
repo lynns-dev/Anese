@@ -1,3 +1,4 @@
+import LiveShopChatAdmin from '../../components/LiveShopChatAdmin';
 import { FOUNDER_DELIVERY, FOUNDER_DELIVERY_LABEL } from '../../lib/shipping';
 import StripeTrackingSync from '../../components/StripeTrackingSync';
 import React from 'react';
@@ -1369,6 +1370,7 @@ export default function AdminDashboard() {
         )}
 
         {activeTab === 'visitors' && <VisitorsTab />}
+        {activeTab === 'live-chat' && <LiveShopChatAdmin />}
         {activeTab === 'subscribers' && <SubscribersTab />}
         </main>
       </div>
@@ -1901,6 +1903,7 @@ const ADMIN_TABS = [
   ['dashboard', 'Dashboard'],
   ['orders', 'Orders'],
   ['visitors', 'Visitors'],
+  ['live-chat', 'Live Chat'],
   ['subscribers', 'Subscribers'],
   ['reviews', 'Reviews'],
   ['discounts', 'Discounts'],

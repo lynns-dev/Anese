@@ -5,7 +5,7 @@ const kv = new Map(); let writes = 0; let orders = []; let failLedger = false;
 const env = { STRIPE_CHECKOUT_ORIGIN: 'https://anese.co', STRIPE_CHECKOUT_ENABLED: 'true', STRIPE_SECRET_KEY: 'mock', STRIPE_WEBHOOK_SECRET: 'mock', KV_REST_API_URL: 'https://kv.invalid', KV_REST_API_TOKEN: 'mock' };
 const context = vm.createContext({ process: {env}, console, URL, Intl, Date, Set, JSON, Math, fetch: async (_url, opts) => { const [op,key,value,...args] = JSON.parse(opts.body); let result; if(op==='GET') result=kv.get(key)||null; if(op==='DEL'){ kv.delete(key); result=1; } if(op==='SET'){ if(args.includes('NX')&&kv.has(key)) result=null; else {kv.set(key,value);result='OK';} } return {ok:true,json:async()=>({result})}; }});
 const mock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v);},{context});
-const mods={ './stripeExperimentPurchase':mock({recordStripeExperimentPurchase:async()=>{}}), './stripeServer':mock({getStripe:()=>({})}), './analyticsStore':mock({getOrders:async()=>orders}), './orderFulfillment':mock({fulfillOrder:async order=>{writes++;if(!failLedger)orders.push(order);}}) };
+const mods={ './stripeExpressCheckout': new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js', 'utf8'), { context }), './stripeExperimentPurchase':mock({recordStripeExperimentPurchase:async()=>{}}), './stripeServer':mock({getStripe:()=>({})}), './analyticsStore':mock({getOrders:async()=>orders}), './orderFulfillment':mock({fulfillOrder:async order=>{writes++;if(!failLedger)orders.push(order);}}) };
 const mod = new vm.SourceTextModule(await fs.readFile('lib/stripeCheckout.js','utf8'),{context}); await mod.link(spec=>mods[spec]); await mod.evaluate();
 const complete=mod.namespace.completeStripeSession;
 const pending={origin:'https://anese.co',stripeSessionId:'cs_test_a',amount:25,items:[{id:'p',quantity:1,price:25}],eventId:'e'};
@@ -21,13 +21,14 @@ kv.delete('stripe:fulfilled:pi_a');await complete(session,{});assert.equal(write
 orders=[];kv.delete('stripe:fulfilled:pi_a');failLedger=true;
 await assert.rejects(complete(session,{}),/not yet recorded/);assert.equal(kv.has('stripe:fulfilled:pi_a'),false,'failed ledger must retry');
 kv.set('stripe:lock:pi_a','1');await assert.rejects(complete(session,{}),/in progress/);
-const endpoint=await fs.readFile('pages/api/stripe/session.js','utf8'); assert.ok(endpoint.includes('await validateCheckout(body, { allowFounderDelivery: true })')); assert.ok(endpoint.includes('req.headers.origin !== origin')); assert.ok(endpoint.includes('count > 20'));
+const endpoint=await fs.readFile('pages/api/stripe/session.js','utf8'); assert.ok(endpoint.includes('await validateCheckout(body)')); assert.ok(endpoint.includes('req.headers.origin !== origin')); assert.ok(endpoint.includes('count > 20'));
 console.log('PASS Stripe unpaid, spoofed amount, session binding, store isolation, duplicate replay, durable ledger failure, concurrent lock, canonical pricing and origin/rate checks');
 // Exercise session handler with stubbed canonical-pricing and Stripe services.
 let sessionOptions;let sessionParams;let sessionsCreated=0;let count=1;let pendingWrites=[];
 const routeContext=vm.createContext({process:{env},console,URL,Date,JSON,Math,Number,String});
 const routeMock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v);},{context:routeContext});
 const routeMods={
+ '../../../lib/stripeExpressCheckout': new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js', 'utf8'), { context: routeContext }),
  '../../../lib/stripeExperimentPurchase':routeMock({snapshotExperimentAttribution:()=>null}),
  '../../../lib/ipFilter':routeMock({isExcludedTraffic:()=>false,isExcludedIp:()=>false,isOutsideServiceArea:()=>false}),
  '../../../lib/journeys':routeMock({visitorIdFrom:()=>null}),
@@ -57,7 +58,8 @@ assert.equal(JSON.stringify(sessionParams.allowed_payment_method_types),'["card"
 // Founder delivery replaces the standard shipping charge in the server quote.
 const shippingModule = new vm.SourceTextModule(await fs.readFile('lib/shipping.js', 'utf8'), { context });
 const validateModule = new vm.SourceTextModule(await fs.readFile('lib/validateCheckout.js', 'utf8'), { context });
-await validateModule.link(spec => spec === './shipping' ? shippingModule : mock({
+const puertoRicoModule = new vm.SourceTextModule(await fs.readFile('lib/puertoRicoShipping.js', 'utf8'), { context });
+await validateModule.link(spec => spec === './shipping' ? shippingModule : spec === './puertoRicoShipping' ? puertoRicoModule : mock({
   quoteShopPayCart: async ([subtotal]) => {
     const shipping = shippingModule.namespace.shippingFor(subtotal);
     return { subtotal, shipping, total: subtotal + shipping };

@@ -7,28 +7,23 @@ import { getFeaturedProducts, getProductById } from '../lib/products';
 
 const megaProducts = getFeaturedProducts().slice(0, 4);
 
-// overlayTone: 'light' = white text/logo over a dark photo; 'dark' = ink
-// text/logo over a light photo (the transparent state only).
-export default function Header({ cartCount = 0, onCartClick, overlay = false, scrolled = false, overlayTone = 'light' }) {
+export default function Header({ cartCount = 0, onCartClick, overlay = false, scrolled = false }) {
   const router = useRouter();
   const active = (p) => router.pathname === p;
   const [menuOpen, setMenuOpen] = React.useState(false);
   const closeMenu = () => setMenuOpen(false);
 
-  const transparent = overlay && !scrolled;
-  const lightText = transparent && overlayTone !== 'dark';
-  const linkColor = lightText ? T.white : T.ink;
+  const overHero = overlay && !scrolled;
+  const linkColor = T.ink;
 
   return (
     <header
-      className={transparent && !lightText ? 'hdr-glow' : undefined}
       style={{
         ...styles.header,
         position: overlay ? (scrolled ? 'fixed' : 'absolute') : 'sticky',
-        background: transparent ? 'transparent' : 'rgba(255,255,255,0.96)',
-        backdropFilter: transparent ? 'none' : 'blur(10px)',
-        borderBottom: transparent ? '1px solid transparent' : `1px solid ${T.line}`,
-        transition: 'background .35s ease, border-color .35s ease',
+        background: T.white,
+        borderBottom: overHero ? '1px solid transparent' : `1px solid ${T.line}`,
+        transition: 'border-color .35s ease',
       }}
     >
       <TopBanner />
@@ -85,7 +80,7 @@ export default function Header({ cartCount = 0, onCartClick, overlay = false, sc
         </div>
         <Link href="/" style={styles.logoLink}>
           <img
-            src={lightText ? '/images/anese-logo-white-transparent.png' : '/images/anese_logo_transparent.png'}
+            src="/images/anese_logo_transparent.png"
             alt="anese"
             style={styles.logoImg}
           />
@@ -112,13 +107,6 @@ export default function Header({ cartCount = 0, onCartClick, overlay = false, sc
         .desktop-links { display: flex; }
         .hamburger-btn { display: none; }
         .mobile-menu { display: none; }
-        /* Fully transparent over a light photo: a faint white glow keeps the
-           dark nav text readable where it crosses busier parts of the image. */
-        .hdr-glow :global(a), .hdr-glow :global(button) {
-          text-shadow: 0 0 2px rgba(255,255,255,0.9), 0 0 12px rgba(255,255,255,0.85);
-          opacity: 1 !important;
-        }
-        .hdr-glow :global(.shop-mega) :global(a) { text-shadow: none; }
         .desktop-links :global(a), :global(.quiz-link) { white-space: nowrap; }
         @media (max-width: 1020px) {
           .desktop-links { display: none; }

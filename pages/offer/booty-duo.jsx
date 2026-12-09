@@ -12,6 +12,7 @@ import { S, T } from '../../lib/theme';
 const money = (amount) => `$${amount.toFixed(2)}`;
 const scrub = getProductById('that-booty-tho');
 const mask = getProductById('down-with-the-thickness');
+const jarSize = '3 oz (85 g)';
 const scrubBasics = 'Finely milled walnut grain buffs away rough, uneven texture. Shea, jojoba and rosehip help leave skin feeling soft after you rinse.';
 
 export default function BootyDuoOffer() {
@@ -57,7 +58,7 @@ export default function BootyDuoOffer() {
               <p className="eyebrow">{percentOff}% off · Online offer</p>
               <h1 id="duo-title">The Booty Duo</h1>
               <p className="intro">{duo.description}</p>
-              <p className="facts">{duo.size} <span aria-hidden="true">·</span> Cruelty-free</p>
+              <p className="facts">Two 3 oz jars <span aria-hidden="true">·</span> Cruelty-free</p>
               <div className="price">
                 <del aria-label={`Regular price ${money(duo.originalPrice)}`}>{money(duo.originalPrice)}</del>
                 <strong aria-label={`Offer price ${money(duo.price)}`}>{money(duo.price)}</strong>
@@ -80,6 +81,8 @@ export default function BootyDuoOffer() {
                   <h3>{scrub.name}</h3>
                   <p>{scrubBasics}</p>
                   <dl className="jarDetails">
+                    <dt>Size</dt>
+                    <dd>{jarSize}</dd>
                     <dt>Featured ingredients</dt>
                     <dd>{scrub.ingredients}</dd>
                   </dl>
@@ -92,6 +95,8 @@ export default function BootyDuoOffer() {
                   <h3>{mask.name}</h3>
                   <p>{mask.description} Use it after the scrub or on its own for softer-feeling skin.</p>
                   <dl className="jarDetails">
+                    <dt>Size</dt>
+                    <dd>{jarSize}</dd>
                     <dt>Featured ingredient</dt>
                     <dd>Collagen</dd>
                   </dl>

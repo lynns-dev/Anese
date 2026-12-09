@@ -79,6 +79,10 @@ export default function BootyDuoOffer() {
                   <p className="eyebrow">01 · Walnut body scrub</p>
                   <h3>{scrub.name}</h3>
                   <p>{scrubBasics}</p>
+                  <dl className="jarDetails">
+                    <dt>Featured ingredients</dt>
+                    <dd>{scrub.ingredients}</dd>
+                  </dl>
                 </div>
               </article>
               <article>
@@ -87,6 +91,10 @@ export default function BootyDuoOffer() {
                   <p className="eyebrow">02 · Pink collagen mask</p>
                   <h3>{mask.name}</h3>
                   <p>{mask.description} Use it after the scrub or on its own for softer-feeling skin.</p>
+                  <dl className="jarDetails">
+                    <dt>Featured ingredient</dt>
+                    <dd>Collagen</dd>
+                  </dl>
                 </div>
               </article>
             </div>
@@ -98,11 +106,6 @@ export default function BootyDuoOffer() {
               <li><strong>Scrub in the shower.</strong> On wet skin, massage a small scoop onto your butt, thighs or hips in gentle circles, then rinse. Use the scrub 2–3 times a week.</li>
               <li><strong>Follow with the mask.</strong> Smooth on the pink collagen mask after you rinse, or use it on its own.</li>
             </ol>
-            <details>
-              <summary>What are the featured ingredients?</summary>
-              <p><b>{scrub.name}</b> {scrub.ingredients}.</p>
-              <p><b>{mask.name}</b> A creamy pink collagen mask.</p>
-            </details>
             <details>
               <summary>Can I use the Duo on my thighs and hips?</summary>
               <p>Yes. Both products are made for your butt, thighs and hips.</p>
@@ -150,6 +153,11 @@ export default function BootyDuoOffer() {
         h3 { font-size:21px; font-weight:400; line-height:1.1; margin:0 0 7px; }
         article p { font-size:14px; line-height:1.6; margin:0; }
         article .eyebrow { margin:0 0 5px; }
+        .jarDetails { border-top:1px solid #e6d5cd; margin:12px 0 0; padding-top:9px; }
+        .jarDetails dt,.jarDetails dd { font-size:13px; line-height:1.5; }
+        .jarDetails dt { font-weight:600; }
+        .jarDetails dd { margin:2px 0 0; }
+        .jarDetails dd + dt { margin-top:7px; }
         .details { max-width:1130px; margin:auto; padding:28px 32px 44px; border-top:1px solid #eee0dc; }
         .details ol { margin:20px 0; padding-left:22px; max-width:68ch; }
         .details li,.details details p { font-size:14px; line-height:1.6; }

@@ -376,8 +376,8 @@ export default function CheckoutPage() {
     if (!firstTimeToday(`checkout_start:cart:${cartSignature(cart)}`)) return;
     const eventId = generateEventId();
     fbTrack('InitiateCheckout', {
-      content_ids: cart.map((i) => i.id),
-      contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
+      content_ids: cart.map((i) => i.catalogId || i.id),
+      contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity })),
       value: total,
       currency: 'USD',
       num_items: cart.reduce((s, i) => s + i.quantity, 0),
@@ -389,8 +389,8 @@ export default function CheckoutPage() {
         event: 'checkout_start',
         eventId,
         value: total,
-        contentIds: cart.map((i) => i.id),
-        contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
+        contentIds: cart.map((i) => i.catalogId || i.id),
+        contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity })),
         url: window.location.href,
         sessionId: getSessionId(),
         ...getIdentity(),
@@ -690,8 +690,8 @@ export default function CheckoutPage() {
       eventId: purchaseEventId,
       orderId: data.id,
       amount: grandTotal,
-      contentIds: cart.map((i) => i.id),
-      contents: cart.map((i) => ({ id: i.id, quantity: i.quantity, item_price: i.price })),
+      contentIds: cart.map((i) => i.catalogId || i.id),
+      contents: cart.map((i) => ({ id: i.catalogId || i.id, quantity: i.quantity, item_price: i.price })),
     }));
     clearCheckoutProgress();
     await router.push('/success');

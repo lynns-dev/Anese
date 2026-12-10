@@ -4,6 +4,7 @@
 
 import { getDiscounts } from '../../lib/discountsStore';
 import { findPromo } from '../../lib/promos';
+import { checkoutFallbackForInput } from '../../lib/checkoutFallbackDiscount';
 import { findUniqueDiscount } from '../../lib/uniqueDiscounts';
 
 export default async function handler(req, res) {
@@ -27,6 +28,9 @@ export default async function handler(req, res) {
     // email hands out (lib/uniqueDiscounts.js).
     const match = discounts.find((d) => d.code.toLowerCase() === code.trim().toLowerCase())
       || await findUniqueDiscount(code);
+    if (!match && req.body.checkoutFallback === true && process.env.ANESE_CHECKOUT_FALLBACK !== 'false') {
+      return res.status(200).json({ valid: true, ...checkoutFallbackForInput(code) });
+    }
     if (!match) return res.status(200).json({ valid: false });
     return res.status(200).json({ valid: true, code: match.code, type: match.type, value: match.value });
   } catch (err) {

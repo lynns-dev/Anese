@@ -13,6 +13,7 @@ import AddressFields from '../components/AddressFields';
 import { isPuertoRicoAddress, puertoRicoShippingAddressError } from '../lib/puertoRicoShipping';
 import { useCart } from '../lib/useCart';
 import { BOOTY_DUO_AD_OFFER } from '../lib/products';
+import { checkoutDiscountLabel, findCheckoutFallbackDiscount } from '../lib/checkoutFallbackDiscount';
 import { JINGLE15, chooseCheckoutDiscount, discountSavings } from '../lib/checkoutAutoDiscount';
 import {
   createSquareCard, tokenizeSquareCard,
@@ -153,7 +154,7 @@ function OrderItemsPanel({
         )}
         {codeDiscountAmount > 0 && (
           <div style={summaryRow}>
-            <span style={{ color: T.soft }}>Promo ({appliedDiscount.code})</span>
+            <span style={{ color: T.soft }}>Promo ({checkoutDiscountLabel(appliedDiscount)})</span>
             <span>−${codeDiscountAmount.toFixed(2)}</span>
           </div>
         )}
@@ -239,9 +240,11 @@ export default function CheckoutPage() {
   const [skipAutoDiscount, setSkipAutoDiscount] = React.useState(savedProgress?.skipAutoDiscount === true);
   // The ads-only Duo is already priced 30% below its regular listing; don't
   // layer an additional automatic offer on that negotiated product price.
+  const hasBootyDuoOffer = cart.some(item => item.id === BOOTY_DUO_AD_OFFER.id);
   const eligibleAutoDiscount = skipAutoDiscount || process.env.NEXT_PUBLIC_AUTO_APPLY_JINGLE15 === 'false'
-    || cart.some(item => item.id === BOOTY_DUO_AD_OFFER.id) ? null : JINGLE15;
-  const appliedDiscount = chooseCheckoutDiscount(cartDiscount, eligibleAutoDiscount, total);
+    || hasBootyDuoOffer ? null : JINGLE15;
+  const eligibleCartDiscount = hasBootyDuoOffer && findCheckoutFallbackDiscount(cartDiscount?.code) ? null : cartDiscount;
+  const appliedDiscount = chooseCheckoutDiscount(eligibleCartDiscount, eligibleAutoDiscount, total);
   const codeDiscountAmount = discountSavings(appliedDiscount, total);
   const discountedTotal = Math.max(total - codeDiscountAmount, 0);
 
@@ -658,12 +661,16 @@ export default function CheckoutPage() {
     setDiscountMessage('Checking…');
     const data = await applyDiscount(code, {
       preserveOnFailure: true,
-      shouldApply: candidate => chooseCheckoutDiscount(candidate, eligibleAutoDiscount, total) === candidate,
+      checkoutFallback: true,
+      shouldApply: candidate => !(hasBootyDuoOffer && findCheckoutFallbackDiscount(candidate.code))
+        && discountSavings(candidate, total) >= discountSavings(appliedDiscount, total),
     });
     if (data.valid && data.applied === false) {
-      setDiscountMessage(`${eligibleAutoDiscount.code} already gives you a lower total.`);
+      setDiscountMessage(hasBootyDuoOffer && findCheckoutFallbackDiscount(data.code)
+        ? 'The Booty Duo special price is already included.'
+        : 'Your better discount is already applied.');
     } else if (data.valid) {
-      setDiscountMessage(`Code "${data.code}" applied.`);
+      setDiscountMessage(`${checkoutDiscountLabel(data)} applied.`);
     } else if (data.error) {
       setDiscountMessage('Could not check that code — please try again.');
     } else {
@@ -1189,7 +1196,7 @@ export default function CheckoutPage() {
           )}
           {codeDiscountAmount > 0 && (
             <div style={summaryRow}>
-              <span style={{ color: T.soft }}>Promo ({appliedDiscount.code})</span>
+              <span style={{ color: T.soft }}>Promo ({checkoutDiscountLabel(appliedDiscount)})</span>
               <span>−${codeDiscountAmount.toFixed(2)}</span>
             </div>
           )}

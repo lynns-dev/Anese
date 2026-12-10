@@ -12,6 +12,8 @@ import ProductVisual from '../components/ProductVisual';
 import AddressFields from '../components/AddressFields';
 import { isPuertoRicoAddress, puertoRicoShippingAddressError } from '../lib/puertoRicoShipping';
 import { useCart } from '../lib/useCart';
+import { BOOTY_DUO_AD_OFFER } from '../lib/products';
+import { JINGLE15, chooseCheckoutDiscount, discountSavings } from '../lib/checkoutAutoDiscount';
 import {
   createSquareCard, tokenizeSquareCard,
   createApplePayButton, createGooglePayButton, tokenizeWallet, tokenizeWalletWithContact,
@@ -228,12 +230,20 @@ export default function CheckoutPage() {
     return { mounted, settle };
   }, []);
   const router = useRouter();
-  const { cart, total, hydrated, clear, appliedDiscount, applyDiscount, clearDiscount: clearCartDiscount, codeDiscountAmount, discountedTotal } = useCart();
+  const { cart, total, hydrated, clear, appliedDiscount: cartDiscount, applyDiscount, clearDiscount: clearCartDiscount } = useCart();
 
   // Loaded once at mount — see lib/checkoutProgress.js. Seeds the step +
   // contact/shipping state below so a refresh mid-checkout resumes instead
   // of starting over.
   const [savedProgress] = React.useState(loadCheckoutProgress);
+  const [skipAutoDiscount, setSkipAutoDiscount] = React.useState(savedProgress?.skipAutoDiscount === true);
+  // The ads-only Duo is already priced 30% below its regular listing; don't
+  // layer an additional automatic offer on that negotiated product price.
+  const eligibleAutoDiscount = skipAutoDiscount || process.env.NEXT_PUBLIC_AUTO_APPLY_JINGLE15 === 'false'
+    || cart.some(item => item.id === BOOTY_DUO_AD_OFFER.id) ? null : JINGLE15;
+  const appliedDiscount = chooseCheckoutDiscount(cartDiscount, eligibleAutoDiscount, total);
+  const codeDiscountAmount = discountSavings(appliedDiscount, total);
+  const discountedTotal = Math.max(total - codeDiscountAmount, 0);
 
   // Contact + delivery
   const [email, setEmail] = React.useState(savedProgress?.email ?? '');
@@ -308,6 +318,7 @@ export default function CheckoutPage() {
   const stripeSubmitRef = React.useRef(null);
   const [error, setError] = React.useState('');
   const clearDiscount = React.useCallback(() => {
+    setSkipAutoDiscount(true);
     clearCartDiscount();
     setError(current => /discount|promo.*code/i.test(current) ? '' : current);
   }, [clearCartDiscount]);
@@ -322,8 +333,8 @@ export default function CheckoutPage() {
   // the form already filled in, rather than bouncing back to a blank
   // Step 1. Cleared on successful order.
   React.useEffect(() => {
-    saveCheckoutProgress({ step, email, newsletter, shipping, discountCode });
-  }, [step, email, newsletter, shipping, discountCode]);
+    saveCheckoutProgress({ step, email, newsletter, shipping, discountCode, skipAutoDiscount });
+  }, [step, email, newsletter, shipping, discountCode, skipAutoDiscount]);
 
   // Historical funnel counter (admin's funnel card) — reaching Step 2 for
   // the first time, deduped server-side per session so jumping back and
@@ -366,8 +377,8 @@ export default function CheckoutPage() {
   }, [step]);
 
   React.useEffect(() => {
-    if (appliedDiscount) setDiscountCode(appliedDiscount.code);
-  }, [appliedDiscount]);
+    if (cartDiscount) setDiscountCode(cartDiscount.code);
+  }, [cartDiscount]);
 
   React.useEffect(() => {
     if (hydrated && cart.length === 0) router.replace('/shop');
@@ -583,7 +594,7 @@ export default function CheckoutPage() {
   // over them directly means it always sees what's currently on the page,
   // not what was there at mount.
   const latestRef = React.useRef({});
-  latestRef.current = { email, shipping, cart, grandTotal };
+  latestRef.current = { email, shipping, cart, grandTotal, discountCode: appliedDiscount?.code || '' };
 
   // Fires once the shopper's attention leaves the email field — a good
   // enough proxy for "entered their email" without hammering the KV store
@@ -617,7 +628,7 @@ export default function CheckoutPage() {
   // event-id handoff as the card path: the id generated here rides through
   // Amazon and back to /success's browser Purchase.
   const amazonOrderRef = React.useRef(null);
-  amazonOrderRef.current = { email, shipping, cart, grandTotal };
+  amazonOrderRef.current = { email, shipping, cart, grandTotal, discountCode: appliedDiscount?.code || '' };
   const [amazonPayReady, setAmazonPayReady] = React.useState(false);
   React.useEffect(() => {
     if (STRIPE_ONLY) return;
@@ -625,11 +636,11 @@ export default function CheckoutPage() {
     let cancelled = false;
     renderAmazonPayButton('amazon-pay-button', {
       getOrder: () => {
-        const { email, shipping, cart, grandTotal } = amazonOrderRef.current;
+        const { email, shipping, cart, grandTotal, discountCode } = amazonOrderRef.current;
         rememberIdentity({ email, phone: shipping.phone });
         trackCart('pay_attempt', { method: 'Amazon Pay' });
         return {
-          amount: grandTotal, items: cart, email, shipping,
+          amount: grandTotal, items: cart, email, shipping, discountCode,
           eventId: generateEventId(), url: window.location.href,
           attribution: getStoredAttribution(), sessionId: getSessionId(), storeName: 'ANESE',
         };
@@ -645,8 +656,13 @@ export default function CheckoutPage() {
     if (!code.trim()) return null;
     setError(current => /discount|promo.*code/i.test(current) ? '' : current);
     setDiscountMessage('Checking…');
-    const data = await applyDiscount(code);
-    if (data.valid) {
+    const data = await applyDiscount(code, {
+      preserveOnFailure: true,
+      shouldApply: candidate => chooseCheckoutDiscount(candidate, eligibleAutoDiscount, total) === candidate,
+    });
+    if (data.valid && data.applied === false) {
+      setDiscountMessage(`${eligibleAutoDiscount.code} already gives you a lower total.`);
+    } else if (data.valid) {
       setDiscountMessage(`Code "${data.code}" applied.`);
     } else if (data.error) {
       setDiscountMessage('Could not check that code — please try again.');
@@ -669,7 +685,7 @@ export default function CheckoutPage() {
   // grandTotal from latestRef rather than closed-over state since the
   // wallet path can fire long after the render that created its handler.
   const completeSquareOrder = async (token, paymentMethodLabel, overrides = {}) => {
-    const { email, shipping, cart, grandTotal } = { ...latestRef.current, ...overrides };
+    const { email, shipping, cart, grandTotal, discountCode } = { ...latestRef.current, ...overrides };
     const purchaseEventId = generateEventId();
 
     const res = await paymentFetch('/api/square-checkout', {
@@ -684,6 +700,7 @@ export default function CheckoutPage() {
         eventId: purchaseEventId,
         url: window.location.href,
         paymentMethod: paymentMethodLabel,
+        discountCode,
         attribution: getStoredAttribution(),
         sessionId: getSessionId(),
       }),
@@ -1048,7 +1065,7 @@ export default function CheckoutPage() {
                     and takes no space. */}
                 {!STRIPE_ONLY && <>
                 <div style={{ marginTop: 20 }}>
-                  <ShopPayWallet email={email} shippingCost={shippingCost} grandTotal={grandTotal}
+                  <ShopPayWallet email={email} shippingCost={shippingCost} grandTotal={grandTotal} discountCode={appliedDiscount?.code || ''}
                     purchaseKey="anese-purchase" onBusy={setSubmitting} onError={setError} />
                   <div style={{ display: (appleAvailable || googleAvailable) ? 'grid' : 'none', gridTemplateColumns: (appleAvailable && googleAvailable) ? '1fr 1fr' : '1fr', gap: 10, marginBottom: 10 }}>
                     <div style={{ display: appleAvailable ? 'block' : 'none' }}>

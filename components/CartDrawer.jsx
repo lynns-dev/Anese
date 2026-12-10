@@ -1,3 +1,4 @@
+import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
 import React from 'react';
 import Link from 'next/link';
@@ -407,7 +408,7 @@ export default function CartDrawer({
           )}
           {codeDiscountAmount > 0 && (
             <div style={summaryRow}>
-              <span style={{ color: T.soft }}>Promo ({appliedDiscount.code})</span>
+              <span style={{ color: T.soft }}>Promo ({checkoutDiscountLabel(appliedDiscount)})</span>
               <span>−${codeDiscountAmount.toFixed(2)}</span>
             </div>
           )}

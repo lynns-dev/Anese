@@ -243,8 +243,7 @@ export default function CheckoutPage() {
   const hasBootyDuoOffer = cart.some(item => item.id === BOOTY_DUO_AD_OFFER.id);
   const eligibleAutoDiscount = skipAutoDiscount || process.env.NEXT_PUBLIC_AUTO_APPLY_JINGLE15 === 'false'
     || hasBootyDuoOffer ? null : JINGLE15;
-  const eligibleCartDiscount = hasBootyDuoOffer && findCheckoutFallbackDiscount(cartDiscount?.code) ? null : cartDiscount;
-  const appliedDiscount = chooseCheckoutDiscount(eligibleCartDiscount, eligibleAutoDiscount, total);
+  const appliedDiscount = chooseCheckoutDiscount(cartDiscount, eligibleAutoDiscount, total);
   const codeDiscountAmount = discountSavings(appliedDiscount, total);
   const discountedTotal = Math.max(total - codeDiscountAmount, 0);
 
@@ -380,7 +379,7 @@ export default function CheckoutPage() {
   }, [step]);
 
   React.useEffect(() => {
-    if (cartDiscount) setDiscountCode(cartDiscount.code);
+    if (cartDiscount && !findCheckoutFallbackDiscount(cartDiscount.code)) setDiscountCode(cartDiscount.code);
   }, [cartDiscount]);
 
   React.useEffect(() => {

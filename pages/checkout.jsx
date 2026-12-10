@@ -117,7 +117,7 @@ function CheckIcon(props) {
 function OrderItemsPanel({
   cart, subtotal, discountTotal, codeDiscountAmount, appliedDiscount, shippingCost, addressEntered,
   grandTotal, discountCode, setDiscountCode, discountMessage, setDiscountMessage,
-  clearDiscount, handleApplyDiscount, hidePromotion = false,
+  clearDiscount, handleApplyDiscount, hidePromotion = false, puertoRicoShippingNotice = false,
 }) {
   return (
     <div style={reviewCard}>
@@ -159,6 +159,7 @@ function OrderItemsPanel({
           <span style={{ color: T.soft }}>Shipping</span>
           <span>{!addressEntered ? 'Enter address' : (shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`)}</span>
         </div>
+        {puertoRicoShippingNotice && <p style={{ color: T.soft, fontSize: 13, margin: '4px 0 8px' }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
         <div style={{ ...summaryRow, borderTop: `1px solid ${T.line}`, paddingTop: 12, marginTop: 4 }}>
           <span style={{ fontFamily: T.sans, fontSize: 17, fontWeight: 700 }}>Total</span>
           <span style={{ fontFamily: T.sans, fontSize: 20, fontWeight: 700 }}>${grandTotal.toFixed(2)}</span>
@@ -815,7 +816,8 @@ export default function CheckoutPage() {
       <OnePageCheckout total={grandTotal} summary={<OrderItemsPanel cart={cart} subtotal={subtotal} discountTotal={discountTotal}
         codeDiscountAmount={codeDiscountAmount} appliedDiscount={appliedDiscount} shippingCost={shippingCost} addressEntered={addressEntered}
         grandTotal={grandTotal} discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage}
-        setDiscountMessage={setDiscountMessage} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} hidePromotion />}>
+        setDiscountMessage={setDiscountMessage} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount}
+        hidePromotion puertoRicoShippingNotice={puertoRico} />}>
         <form onSubmit={async (e) => {
           e.preventDefault();
           if (submitting || !stripeAddressReady || (!sameBilling && !separateBillingReady) || !stripeReady) return;
@@ -842,11 +844,6 @@ export default function CheckoutPage() {
             </select>
             <AddressFields value={shipping} onChange={setShipping} idPrefix="ship" inputStyle={oneInput} simplified allowPuertoRico />
             {shippingAddressError && shipping.zip.length >= 5 && shipping.state && <p role="alert">{shippingAddressError}</p>}
-            <h3 style={oneLabel}>Shipping method</h3>
-            {puertoRico && <p style={{ color: T.soft, fontSize: 13, marginBottom: 10 }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
-            <div style={{ border: '1px solid #b8b8b8', borderRadius: 6, padding: '13px 12px', background: '#fafafa', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              {addressEntered ? <><span>{puertoRico ? 'Standard shipping to Puerto Rico' : 'Standard shipping'}</span><strong>{shippingCost === 0 ? 'Free' : `${shippingCost.toFixed(2)}`}</strong></> : <span>Enter your shipping address to see available shipping methods.</span>}
-            </div>
           </section>
 
           <section style={section} aria-labelledby="checkout-payment">

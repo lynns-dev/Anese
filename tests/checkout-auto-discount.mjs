@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+
+const code = await fs.readFile(new URL('../lib/checkoutAutoDiscount.js', import.meta.url), 'utf8');
+const mod = new vm.SourceTextModule(code, { context: vm.createContext({}) });
+await mod.link(() => { throw new Error('Unexpected dependency'); });
+await mod.evaluate();
+const { JINGLE15, chooseCheckoutDiscount, discountSavings } = mod.namespace;
+const automatic = JINGLE15;
+const recovery = { code: 'RECOVERY15', type: 'percent', value: 15 };
+const better = { code: 'SAVE20', type: 'fixed', value: 20 };
+const worse = { code: 'SAVE5', type: 'fixed', value: 5 };
+assert.equal(JINGLE15.code, 'JINGLE15');
+const promos = new vm.SourceTextModule(await fs.readFile(new URL('../lib/promos.js', import.meta.url), 'utf8'), { context: mod.context });
+await promos.link(path => {
+  assert.equal(path, './checkoutAutoDiscount');
+  return mod;
+});
+await promos.evaluate();
+assert.equal(promos.namespace.findPromo('  jInGlE15 '), JINGLE15);
+assert.equal(promos.namespace.activePromos(Date.parse('2026-12-10T20:00:00Z')).some(p => p.code === JINGLE15.code), false);
+assert.equal(discountSavings(automatic, 34), 5.1);
+assert.equal(discountSavings(automatic, 40.60), 6.09);
+assert.equal(discountSavings(better, 10), 10);
+assert.equal(discountSavings(automatic, 0), 0);
+assert.equal(chooseCheckoutDiscount(null, automatic, 34), automatic);
+assert.equal(chooseCheckoutDiscount(recovery, automatic, 34), recovery);
+assert.equal(chooseCheckoutDiscount(better, automatic, 34), better);
+assert.equal(chooseCheckoutDiscount(worse, automatic, 34), automatic);
+assert.equal(chooseCheckoutDiscount(worse, null, 34), worse);
+assert.equal(chooseCheckoutDiscount(null, null, 34), null);
+console.log('JINGLE15 automatic default, cents, stronger codes, and equal-value recovery preference passed.');

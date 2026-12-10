@@ -26,7 +26,7 @@ async function api(body) {
   return data;
 }
 
-export default function ShopPayWallet({ email, shippingCost, grandTotal, purchaseKey = 'si-purchase', onBusy, onError }) {
+export default function ShopPayWallet({ email, shippingCost, grandTotal, discountCode, purchaseKey = 'si-purchase', onBusy, onError }) {
   const { cart, appliedDiscount, clear } = useCart();
   const router = useRouter();
   const container = React.useRef(null);
@@ -37,7 +37,7 @@ export default function ShopPayWallet({ email, shippingCost, grandTotal, purchas
   const [message, setMessage] = React.useState('');
   const [version, setVersion] = React.useState(0);
   const signature = JSON.stringify({ cart: cart.map(i => ({ id: i.id, quantity: i.quantity, upsell: i.upsell === true })),
-    email, discountCode: appliedDiscount?.code || '', freeShipping: shippingCost === 0, expectedAmount: Number(grandTotal.toFixed(2)) });
+    email, discountCode: discountCode ?? (appliedDiscount?.code || ''), freeShipping: shippingCost === 0, expectedAmount: Number(grandTotal.toFixed(2)) });
 
   React.useEffect(() => {
     let stopped = false;

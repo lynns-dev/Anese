@@ -14,7 +14,7 @@ export default function ShippingPolicy() {
       </PolicySection>
 
       <PolicySection title="Shipping cost">
-        <p>Standard shipping is $3 and is free on orders of $50 or more before discount codes.</p>
+        <p>Standard shipping is $3 and is free on orders over $50 before discount codes.</p>
       </PolicySection>
 
       <PolicySection title="Delivery estimates">

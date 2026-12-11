@@ -24,7 +24,7 @@ export default function ShopPage() {
     <div>
       <Seo
         title="Shop Booty Skincare | ANESE — That Booty Tho & More"
-        description="Shop ANESE's booty skincare collection, starting with That Booty Tho — the cult-favorite scrub for butt, thighs, and hips. Free shipping on orders of $50+."
+        description="Shop ANESE's booty skincare collection, starting with That Booty Tho — the cult-favorite scrub for butt, thighs, and hips. Free shipping on orders over $50."
         path="/shop"
       />
       <Header cartCount={c.count} onCartClick={() => c.setOpen(true)} />

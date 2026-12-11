@@ -467,15 +467,10 @@ export default function CheckoutPage() {
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const separateBillingReady = [billing.name, billing.address, billing.city, billing.state, billing.zip].every(value => value?.trim());
   const trackedAddressRef = React.useRef(false);
+  const stripeStepHeadingRef = React.useRef(null);
   React.useEffect(() => {
-    if (!STRIPE_ONLY || !hydrated || cart.length === 0 || !stripeAddressReady || trackedAddressRef.current) return;
-    const timer = setTimeout(() => {
-      trackedAddressRef.current = true;
-      trackCart('address');
-      setStep(2);
-    }, 550);
-    return () => clearTimeout(timer);
-  }, [hydrated, cart.length, stripeAddressReady]);
+    if (STRIPE_ONLY && hydrated) stripeStepHeadingRef.current?.focus();
+  }, [step, hydrated]);
 
   // Mounts Apple Pay / Google Pay as soon as the Square SDK is ready (which
   // only happens on Step 2 — shipping is always already filled in by
@@ -835,6 +830,9 @@ export default function CheckoutPage() {
     const oneInput = { ...bigInput, height: 52, padding: '0 13px', border: '1px solid #aaa', borderRadius: 6 };
     const section = { marginTop: 24 };
     const oneLabel = { fontSize: 14, margin: '16px 0 8px', fontWeight: 600, color: T.ink };
+    const showPayment = step === 2 && stripeAddressReady;
+    const paymentReady = stripeReady && (sameBilling || separateBillingReady);
+    const actionStyle = { ...bigButton, height: 54, borderRadius: 6, marginTop: 22 };
     return (
       <OnePageCheckout total={grandTotal} summary={<OrderItemsPanel cart={cart} subtotal={subtotal} discountTotal={discountTotal}
         codeDiscountAmount={codeDiscountAmount} appliedDiscount={appliedDiscount} shippingCost={shippingCost} addressEntered={addressEntered}
@@ -843,15 +841,29 @@ export default function CheckoutPage() {
         hidePromotion puertoRicoShippingNotice={puertoRico} />}>
         <form onSubmit={async (e) => {
           e.preventDefault();
-          if (submitting || !stripeAddressReady || (!sameBilling && !separateBillingReady) || !stripeReady) return;
+          if (submitting) return;
+          if (!showPayment) {
+            if (!stripeAddressReady) {
+              setError('Enter your email and complete delivery address to continue.');
+              return;
+            }
+            if (!trackedAddressRef.current) {
+              trackedAddressRef.current = true;
+              trackCart('address');
+            }
+            goToStep(2);
+            return;
+          }
+          if (!paymentReady) return;
           setError('');
           await stripeSubmitRef.current?.();
         }}>
           <ExpressStripeCheckout amount={discountedTotal + standardShippingCost} items={cart} discountCode={appliedDiscount?.code || ''}
             freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting} onSettled={walletBoot.settle}
             getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+          {!showPayment && <>
           <section aria-labelledby="checkout-contact">
-            <h1 id="checkout-contact" style={stepTitle}>Contact</h1>
+            <h1 id="checkout-contact" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
               onBlur={handleEmailBlur} style={{ ...oneInput, marginTop: 12 }} autoComplete="email" required />
             <label style={checkboxLabel}>
@@ -869,8 +881,11 @@ export default function CheckoutPage() {
             {shippingAddressError && shipping.zip.length >= 5 && shipping.state && <p role="alert">{shippingAddressError}</p>}
           </section>
 
-          <section style={section} aria-labelledby="checkout-payment">
-            <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
+          </>}
+          {showPayment && <section style={section} aria-labelledby="checkout-payment">
+            <h1 id="checkout-payment" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Payment</h1>
+            <p style={{ fontSize: 14, color: T.soft }}>{email} · {shipping.address}, {shipping.city}, {shipping.state} {shipping.zip}</p>
+            <button type="button" disabled={submitting} onClick={() => goToStep(1)} style={bigButtonSecondary}>Change contact or delivery</button>
             <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
             <DeferredStripePayment walletMounted={walletBoot.mounted}
               submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
@@ -886,11 +901,11 @@ export default function CheckoutPage() {
             {!sameBilling && <div style={{ marginTop: 12 }}>
               <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified allowPuertoRico />
             </div>}
-          </section>
+          </section>}
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
-          <button type="submit" disabled={submitting || !stripeAddressReady || !stripeReady || (!sameBilling && !separateBillingReady)}
-            style={{ ...bigButton, height: 54, borderRadius: 6, marginTop: 22, opacity: submitting || !stripeAddressReady || !stripeReady || (!sameBilling && !separateBillingReady) ? 0.6 : 1 }}>
-            {submitting ? 'Processing…' : 'Pay now'}
+          <button type="submit" disabled={submitting || (showPayment && !paymentReady)}
+            style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>
+            {submitting ? 'Processing…' : showPayment ? 'Pay now' : 'Continue to payment'}
           </button>
         </form>
       </OnePageCheckout>

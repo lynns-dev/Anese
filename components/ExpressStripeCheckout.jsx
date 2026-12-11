@@ -37,18 +37,19 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
     };
 
     async function initialize(existingSecret) {
-      const Stripe = await loadStripe();
-      if (closed || latest.current.key !== key) return;
-      const data = existingSecret ? null : await paymentFetch('/api/stripe/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...order.getContext(), checkoutFlow: 'express', amount: order.amount,
-          items: order.items, discountCode: order.discountCode, freeShipping: order.freeShipping,
-          shippingProtection: 0, experiments: exposedExperiments(),
-          experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
+      const [Stripe, data] = await Promise.all([
+        loadStripe(),
+        existingSecret ? null : paymentFetch('/api/stripe/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...order.getContext(), checkoutFlow: 'express', amount: order.amount,
+              items: order.items, discountCode: order.discountCode, freeShipping: order.freeShipping,
+              shippingProtection: 0, experiments: exposedExperiments(),
+              experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
+            }),
         }),
-      });
+      ]);
       if (closed || latest.current.key !== key) return;
       if (data && !data.ok) { settled(false); return; }
       const clientSecret = existingSecret || (await data.json()).clientSecret;
@@ -112,14 +113,9 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
       express.mount(mount.current);
     }
 
-    const timer = setTimeout(() => {
-      initialize().catch(() => {
-        settled(false);
-      });
-    }, 150);
+    initialize().catch(() => settled(false));
     return () => {
       closed = true;
-      clearTimeout(timer);
       clearTimeout(measureTimer);
       express?.destroy();
       if (confirming) order.onBusy?.(false);

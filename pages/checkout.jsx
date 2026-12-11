@@ -1215,7 +1215,7 @@ export default function CheckoutPage() {
       <div style={reassuranceWrap}>
         <div className="reassurance-grid" style={reassuranceGrid}>
           {[
-            [ShipIcon, 'Free shipping on orders of $50+', 'Ships within 1 business day.'],
+            [ShipIcon, 'Free shipping on orders over $50', 'Ships within 1 business day.'],
             [ReturnIcon, '30-day returns', 'Not the right fit? Send it back for a full refund.'],
             [LockIcon, 'Secure checkout', `Payments encrypted and processed by ${STRIPE_ONLY ? 'Stripe' : 'Square'}.`],
             [LeafIcon, 'Vegan & cruelty-free', 'Every formula, always.'],

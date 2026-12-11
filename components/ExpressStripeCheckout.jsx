@@ -56,9 +56,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
       if (closed || !mount.current || latest.current.key !== key) return;
       if (!clientSecret) { settled(false); return; }
       const sdk = Stripe(pk).initCheckoutElementsSdk({ clientSecret });
-      const loaded = await sdk.loadActions();
-      if (closed || !mount.current || latest.current.key !== key) return;
-      if (loaded.type !== 'success') { settled(false); return; }
+      const actionsReady = sdk.loadActions();
       express = sdk.createExpressCheckoutElement({ buttonHeight: 48, layout: { maxColumns: 3, maxRows: 2 } });
       express.on('ready', event => {
         if (closed || latest.current.key !== key) return;
@@ -70,7 +68,10 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
         const checkRow = (retryIfEmpty = true) => {
           if (closed || latest.current.key !== key || confirming) return;
           const frame = mount.current?.querySelector('iframe[title="Secure express checkout frame"]') || mount.current?.querySelector('iframe');
-          if (frame?.getBoundingClientRect().height >= 24) { settled(true); return; }
+          if (frame?.getBoundingClientRect().height >= 24) {
+            actionsReady.then(loaded => { if (loaded.type === 'success') settled(true); }).catch(() => settled(false));
+            return;
+          }
           if (retryIfEmpty) {
             measureTimer = setTimeout(() => checkRow(false), 450);
             return;
@@ -81,7 +82,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
           initialize(clientSecret).catch(() => settled(false));
         };
         clearTimeout(measureTimer);
-        measureTimer = setTimeout(checkRow, 100);
+        checkRow();
       });
       express.on('loaderror', () => settled(false));
       express.on('confirm', async event => {
@@ -98,6 +99,11 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
         setError('');
         latest.current.onBusy?.(true);
         try {
+          const loaded = await actionsReady;
+          if (closed || latest.current.key !== key || loaded.type !== 'success') {
+            event.paymentFailed?.({ reason: 'fail' });
+            return;
+          }
           const result = await loaded.actions.confirm({ expressCheckoutConfirmEvent: event });
           if (result.type === 'error') throw new Error(result.error.message);
           if (result.type !== 'success' || !result.session?.id) throw new Error('Could not verify this payment. Check your wallet before trying again.');
@@ -110,7 +116,13 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
           if (!closed) latest.current.onBusy?.(false);
         }
       });
-      express.mount(mount.current);
+      // Start the frame while Stripe prepares its confirmation actions.
+      try {
+        express.mount(mount.current);
+      } finally {
+        const loaded = await actionsReady;
+        if (loaded.type !== 'success') settled(false);
+      }
     }
 
     initialize().catch(() => settled(false));

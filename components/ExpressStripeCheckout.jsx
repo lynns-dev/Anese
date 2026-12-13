@@ -24,7 +24,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
     let closed = false;
     let confirming = false;
     let express;
-    let measureTimer;
+    let stopWatchingLayout = () => {};
     setAvailable(false);
     setError('');
     order.onAvailable?.(false);
@@ -36,10 +36,10 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
       latest.current.onSettled?.();
     };
 
-    async function initialize(existingSecret) {
+    async function initialize() {
       const [Stripe, data] = await Promise.all([
         loadStripe(),
-        existingSecret ? null : paymentFetch('/api/stripe/session', {
+        paymentFetch('/api/stripe/session', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -51,40 +51,70 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
         }),
       ]);
       if (closed || latest.current.key !== key) return;
-      if (data && !data.ok) { settled(false); return; }
-      const clientSecret = existingSecret || (await data.json()).clientSecret;
+      if (!data.ok) { settled(false); return; }
+      const { clientSecret } = await data.json();
       if (closed || !mount.current || latest.current.key !== key) return;
       if (!clientSecret) { settled(false); return; }
       const sdk = Stripe(pk).initCheckoutElementsSdk({ clientSecret });
       const actionsReady = sdk.loadActions();
       express = sdk.createExpressCheckoutElement({ buttonHeight: 48, layout: { maxColumns: 3, maxRows: 2 } });
+      const current = () => !closed && latest.current.key === key;
+      let actionsLoaded = false;
+      let methodsAvailable = false;
+      let shown = false;
+      let loadFailed = false;
+      let observedFrame;
+      let sizeObserver;
+      let mountObserver;
+
+      stopWatchingLayout = () => {
+        sizeObserver?.disconnect();
+        mountObserver?.disconnect();
+        observedFrame = sizeObserver = mountObserver = undefined;
+      };
+
+      const checkLayout = () => {
+        if (!current() || !methodsAvailable || shown || loadFailed) return;
+        const frame = mount.current?.querySelector('iframe[title="Secure express checkout frame"]') || mount.current?.querySelector('iframe');
+        if (frame !== observedFrame) {
+          if (observedFrame) sizeObserver?.unobserve(observedFrame);
+          observedFrame = frame;
+          if (frame) sizeObserver?.observe(frame);
+        }
+        if (actionsLoaded && frame?.getBoundingClientRect().height >= 24) {
+          shown = true;
+          stopWatchingLayout();
+          settled(true);
+        }
+      };
+
+      const fail = () => {
+        loadFailed = true;
+        stopWatchingLayout();
+        settled(false);
+      };
+
       express.on('ready', event => {
-        if (closed || latest.current.key !== key) return;
-        const methods = event.availablePaymentMethods;
-        const shown = Object.values(methods || {}).some(value => value === true);
-        if (!shown) { settled(false); return; }
-        // Stripe can report eligible methods before producing a visible row.
-        // Retry one empty mount with the same Session, never after a click.
-        const checkRow = (retryIfEmpty = true) => {
-          if (closed || latest.current.key !== key || confirming) return;
-          const frame = mount.current?.querySelector('iframe[title="Secure express checkout frame"]') || mount.current?.querySelector('iframe');
-          if (frame?.getBoundingClientRect().height >= 24) {
-            actionsReady.then(loaded => { if (loaded.type === 'success') settled(true); }).catch(() => settled(false));
-            return;
-          }
-          if (retryIfEmpty) {
-            measureTimer = setTimeout(() => checkRow(false), 450);
-            return;
-          }
-          if (existingSecret) { settled(false); return; }
-          express?.destroy();
-          express = undefined;
-          initialize(clientSecret).catch(() => settled(false));
-        };
-        clearTimeout(measureTimer);
-        checkRow();
+        if (!current() || loadFailed) return;
+        methodsAvailable = Object.values(event.availablePaymentMethods || {}).some(value => value === true);
+        if (!methodsAvailable) {
+          shown = false;
+          stopWatchingLayout();
+          settled(false);
+          return;
+        }
+        // Stripe can report wallet eligibility while its cross-origin iframe
+        // is still 8px tall. Keep this Session and reveal after the frame
+        // actually grows, even if that happens well after the ready event.
+        if (!shown && !sizeObserver && mount.current) {
+          sizeObserver = new ResizeObserver(checkLayout);
+          sizeObserver.observe(mount.current);
+          mountObserver = new MutationObserver(checkLayout);
+          mountObserver.observe(mount.current, { childList: true, subtree: true });
+        }
+        checkLayout();
       });
-      express.on('loaderror', () => settled(false));
+      express.on('loaderror', fail);
       express.on('confirm', async event => {
         if (closed || confirming || latest.current.disabled || latest.current.key !== key) {
           event.paymentFailed?.({ reason: 'fail' });
@@ -121,14 +151,22 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
         express.mount(mount.current);
       } finally {
         const loaded = await actionsReady;
-        if (loaded.type !== 'success') settled(false);
+        if (loaded.type === 'success') {
+          actionsLoaded = true;
+          checkLayout();
+        } else {
+          fail();
+        }
       }
     }
 
-    initialize().catch(() => settled(false));
+    initialize().catch(() => {
+      stopWatchingLayout();
+      settled(false);
+    });
     return () => {
       closed = true;
-      clearTimeout(measureTimer);
+      stopWatchingLayout();
       express?.destroy();
       if (confirming) order.onBusy?.(false);
     };

@@ -10,7 +10,7 @@ import Footer from '../../components/Footer';
 import Seo from '../../components/Seo';
 import { PRODUCTS, getProductById } from '../../lib/products';
 import { useCart } from '../../lib/useCart';
-import { fbTrack } from '../../lib/fbPixel';
+import { trackProductView } from '../../lib/metaViewContentClient';
 import { T, S } from '../../lib/theme';
 import { useVariant, exposeExperiment } from '../../lib/experiments';
 
@@ -200,15 +200,11 @@ export default function ProductPage({ product }) {
     return () => observer.disconnect();
   }, [reviewData.reviews.length, visibleReviewCount]);
 
+  const viewedProduct = React.useRef(null);
   React.useEffect(() => {
-    if (!product) return;
-    fbTrack('ViewContent', {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: 'product',
-      value: product.price,
-      currency: 'USD',
-    });
+    if (!product || viewedProduct.current === product.id) return;
+    viewedProduct.current = product.id;
+    trackProductView(product);
   }, [product]);
 
   const handleReviewSubmit = async (e) => {

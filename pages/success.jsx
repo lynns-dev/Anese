@@ -24,6 +24,14 @@ export default function SuccessPage() {
     clear();
     try {
       if (!purchase) throw new Error('no purchase');
+      // The new Stripe path always lands on the same storefront host;
+      // ignore query/hash and never fire a second browser event on return.
+      const key = purchase.eventSourceUrl && purchase.eventId ? 'anese-meta-purchase:' + purchase.eventId : null;
+      if (key) {
+        const source = new URL(purchase.eventSourceUrl);
+        if (window.location.origin !== source.origin || window.location.pathname !== source.pathname ||
+            typeof window.fbq !== 'function' || sessionStorage.getItem(key)) return;
+      }
       fbTrack('Purchase', {
         content_ids: purchase.contentIds,
         content_type: 'product',
@@ -33,6 +41,7 @@ export default function SuccessPage() {
         value: purchase.amount,
         currency: 'USD',
       }, purchase.eventId);
+      if (key) sessionStorage.setItem(key, '1');
     } catch {
       // malformed sessionStorage value — nothing to track
     }

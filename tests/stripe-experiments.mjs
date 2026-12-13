@@ -31,6 +31,8 @@ const mock=values=>new vm.SyntheticModule(Object.keys(values),function(){for(con
 const helper=new vm.SourceTextModule(await fs.readFile('lib/stripeExperimentPurchase.js','utf8'),{context});await helper.link(spec=>spec.endsWith('/experiments')?mock({EXPERIMENTS:experiments}):mock({STEPS:['added','cart_open','checkout_click','checkout_view','address','payment_step','pay_attempt','purchased'].map(k=>[k,k])}));await helper.evaluate();
 const {snapshotExperimentAttribution:snapshot,recordStripeExperimentPurchase:record}=helper.namespace;
 const modules={'./stripeExperimentPurchase':helper,'./stripeServer':mock({getStripe:()=>({}),getCheckoutStripe:()=>({})}),'./stripeCheckoutServer':mock({getCheckoutStripe:()=>({})}),'./analyticsStore':mock({getOrders:async()=>ledger}),'./orderFulfillment':mock({fulfillOrder:async order=>{fulfills++;ledger.push(order);}})};
+modules['./metaStorefront'] = new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context});
+modules['./stripeExpressCheckout'] = new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js','utf8'),{context});
 const completeModule=new vm.SourceTextModule(await fs.readFile('lib/stripeCheckout.js','utf8'),{context});await completeModule.link(spec=>modules[spec]);await completeModule.evaluate();const complete=completeModule.namespace.completeStripeSession;
 const attribution=snapshot({active_test:'treatment',ended_test:'control',draft_test:'control',unknown:'control'},'visitor-123','desktop');assert.deepEqual(Object.keys(attribution.assignments),['active_test']);assert.equal(snapshot({active_test:'wrong'},'visitor-123'),null);assert.equal(snapshot({active_test:'control'},'bad'),null);
 let seq=0;

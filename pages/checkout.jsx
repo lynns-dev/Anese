@@ -882,26 +882,40 @@ export default function CheckoutPage() {
           </section>
 
           </>}
-          {showPayment && <section style={section} aria-labelledby="checkout-payment">
-            <h1 id="checkout-payment" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Payment</h1>
-            <p style={{ fontSize: 14, color: T.soft }}>{email} · {shipping.address}, {shipping.city}, {shipping.state} {shipping.zip}</p>
-            <button type="button" disabled={submitting} onClick={() => goToStep(1)} style={bigButtonSecondary}>Change contact or delivery</button>
-            <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
-            <DeferredStripePayment walletMounted={walletBoot.mounted}
-              submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
-              getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
-              getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
-                discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
-                eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-            <h3 style={oneLabel}>Billing address</h3>
-            <label style={{ ...checkboxLabel, marginTop: 0 }}>
-              <input type="checkbox" checked={sameBilling} onChange={(e) => setSameBilling(e.target.checked)} />
-              Use shipping address as billing address
-            </label>
-            {!sameBilling && <div style={{ marginTop: 12 }}>
-              <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified allowPuertoRico />
-            </div>}
-          </section>}
+          {showPayment && <>
+            <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: '12px 13px', fontSize: 13 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '5px 12px' }}>
+                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h1>
+                <button type="button" disabled={submitting} onClick={() => goToStep(1)}
+                  style={{ border: 0, padding: '4px 0', background: 'transparent', color: T.ink, font: 'inherit', textDecoration: 'underline', cursor: submitting ? 'default' : 'pointer' }}>
+                  Change contact or delivery
+                </button>
+              </div>
+              {shipping.name?.trim() && <div style={{ overflowWrap: 'anywhere' }}>{shipping.name.trim()}</div>}
+              <div style={{ overflowWrap: 'anywhere' }}>{email.trim()}</div>
+              <div style={{ overflowWrap: 'anywhere' }}>{[shipping.address, shipping.apt, shipping.city, `${shipping.state} ${shipping.zip}`].filter(Boolean).join(', ')}</div>
+            </div>
+            <section style={section} aria-labelledby="checkout-billing">
+              <h2 id="checkout-billing" style={{ ...oneLabel, marginTop: 0 }}>Billing address</h2>
+              <label style={{ ...checkboxLabel, marginTop: 0 }}>
+                <input type="checkbox" checked={sameBilling} onChange={(e) => setSameBilling(e.target.checked)} />
+                Use shipping address as billing address
+              </label>
+              {!sameBilling && <div style={{ marginTop: 12 }}>
+                <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified allowPuertoRico />
+              </div>}
+            </section>
+            <section style={section} aria-labelledby="checkout-payment">
+              <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
+              <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
+              <DeferredStripePayment walletMounted={walletBoot.mounted}
+                submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
+                getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
+                getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
+                  discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
+                  eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+            </section>
+          </>}
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
           <button type="submit" disabled={submitting || (showPayment && !paymentReady)}
             style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>

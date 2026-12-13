@@ -5,7 +5,7 @@ const kv = new Map(); let writes = 0; let orders = []; let failLedger = false;
 const env = { STRIPE_CHECKOUT_ORIGIN: 'https://anese.co', STRIPE_CHECKOUT_ENABLED: 'true', STRIPE_SECRET_KEY: 'mock', STRIPE_WEBHOOK_SECRET: 'mock', KV_REST_API_URL: 'https://kv.invalid', KV_REST_API_TOKEN: 'mock' };
 const context = vm.createContext({ process: {env}, console, URL, Intl, Date, Set, JSON, Math, fetch: async (_url, opts) => { const [op,key,value,...args] = JSON.parse(opts.body); let result; if(op==='GET') result=kv.get(key)||null; if(op==='DEL'){ kv.delete(key); result=1; } if(op==='SET'){ if(args.includes('NX')&&kv.has(key)) result=null; else {kv.set(key,value);result='OK';} } return {ok:true,json:async()=>({result})}; }});
 const mock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v);},{context});
-const mods={ './stripeExpressCheckout': new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js', 'utf8'), { context }), './stripeExperimentPurchase':mock({recordStripeExperimentPurchase:async()=>{}}), './stripeServer':mock({getStripe:()=>({})}), './analyticsStore':mock({getOrders:async()=>orders}), './orderFulfillment':mock({fulfillOrder:async order=>{writes++;if(!failLedger)orders.push(order);}}) };
+const mods={ './metaStorefront': new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context}), './stripeExpressCheckout': new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js', 'utf8'), { context }), './stripeExperimentPurchase':mock({recordStripeExperimentPurchase:async()=>{}}), './stripeServer':mock({getStripe:()=>({})}), './analyticsStore':mock({getOrders:async()=>orders}), './orderFulfillment':mock({fulfillOrder:async order=>{writes++;if(!failLedger)orders.push(order);}}) };
 const mod = new vm.SourceTextModule(await fs.readFile('lib/stripeCheckout.js','utf8'),{context}); await mod.link(spec=>mods[spec]); await mod.evaluate();
 const complete=mod.namespace.completeStripeSession;
 const pending={origin:'https://anese.co',stripeSessionId:'cs_test_a',amount:25,items:[{id:'p',quantity:1,price:25}],eventId:'e'};
@@ -15,7 +15,7 @@ assert.equal(await complete({...session,payment_status:'unpaid'},{}),null);asser
 await assert.rejects(complete({...session,amount_total:1},{}),/total mismatch/);assert.equal(writes,0);
 await assert.rejects(complete({...session,id:'cs_other'},{}),/identity mismatch/);
 await assert.rejects(complete({...session,metadata:{origin:'https://other.test'}},{}),/another store/);
-assert.equal((await complete(session,{})).orderId,'pi_a'); assert.equal(writes,1);
+const legacyPurchase=await complete(session,{}); assert.equal(legacyPurchase.orderId,'pi_a'); assert.equal(legacyPurchase.eventId,'e'); assert.equal(writes,1);
 await complete(session,{});assert.equal(writes,1);
 kv.delete('stripe:fulfilled:pi_a');await complete(session,{});assert.equal(writes,1,'existing durable order prevents replay');
 orders=[];kv.delete('stripe:fulfilled:pi_a');failLedger=true;
@@ -25,7 +25,7 @@ const endpoint=await fs.readFile('pages/api/stripe/session.js','utf8'); assert.o
 console.log('PASS Stripe unpaid, spoofed amount, session binding, store isolation, duplicate replay, durable ledger failure, concurrent lock, canonical pricing and origin/rate checks');
 // Exercise session handler with stubbed canonical-pricing and Stripe services.
 let sessionOptions;let sessionParams;let sessionsCreated=0;let count=1;let pendingWrites=[];
-const routeContext=vm.createContext({process:{env},console,URL,Date,JSON,Math,Number,String});
+const routeContext=vm.createContext({process:{env},console,URL,Date,JSON,Math,Number,String,performance});
 const routeMock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v);},{context:routeContext});
 const routeMods={
  '../../../lib/stripeExpressCheckout': new vm.SourceTextModule(await fs.readFile('lib/stripeExpressCheckout.js', 'utf8'), { context: routeContext }),
@@ -104,3 +104,26 @@ const contact={customer_details:{email:'returning@example.test'},collected_infor
 assert.equal((await complete({...delayed,...contact},{})).orderId,'pi_deferred');
 assert.equal(orders.find(o=>o.id==='pi_deferred').shipping.phone,phone.phone);
 console.log('PASS no-address session uses canonical amount and Stripe shipping collection; optional phone bound to session; paid delivery missing address cannot fulfill.');
+
+// Existing sessions preserve previously issued IDs. New sessions use the
+// paid PaymentIntent and the verified public storefront (not Stripe origin).
+
+for (const [index, publicOrigin] of ['https://www.anese.co','https://aneseskin.com'].entries()) {
+  const key = 'meta-' + index, paymentId = 'pi_meta_' + index;
+  const payload = {...pending, metaSuccessOrigin:publicOrigin, eventId:'old-browser-id'};
+  kv.set('stripe:pending:' + key, JSON.stringify(payload));
+  const paid = {...session,client_reference_id:key,payment_intent:paymentId};
+  const time = Math.floor(Date.now()/1000)-3;
+  const countBefore = writes;
+  const browserPurchase = await complete(paid,{},time);
+  const forwarded = orders.find(x=>x.id===paymentId);
+  assert.equal(browserPurchase.eventId, 'anese_purchase_' + paymentId);
+  assert.equal(browserPurchase.eventId, forwarded.eventId);
+  assert.equal(browserPurchase.orderId, forwarded.id);
+  assert.equal(browserPurchase.eventSourceUrl, publicOrigin + '/success');
+  assert.equal(forwarded.url, browserPurchase.eventSourceUrl);
+  assert.equal(forwarded.metaPaidTime, time);
+  assert.equal((await complete(paid,{},time+2)).eventId, browserPurchase.eventId);
+  assert.equal(writes, countBefore+1, 'duplicate paid notification does not fulfill again');
+}
+console.log('PASS both live Anese origins, stable paid ID, paid time, and unchanged order identity.');

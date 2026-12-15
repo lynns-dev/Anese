@@ -52,10 +52,3 @@ export async function getServerSideProps({ res }) {
   res.end(buildShoppingFeed());
   return { props: {} };
 }
-curl: (7) Failed to connect to localhost port 3887 after 0 ms: Could not connect to server
-Traceback (most recent call last):
-  File "<string>", line 1, in <module>
-  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/xml/etree/ElementTree.py", line 1336, in XML
-    return parser.close()
-           ^^^^^^^^^^^^^^
-xml.etree.ElementTree.ParseError: no element found: line 1, column 0

@@ -14,7 +14,7 @@ import { isPuertoRicoAddress, puertoRicoShippingAddressError } from '../lib/puer
 import { useCart } from '../lib/useCart';
 import { BOOTY_DUO_AD_OFFER } from '../lib/products';
 import { checkoutDiscountLabel, findCheckoutFallbackDiscount } from '../lib/checkoutFallbackDiscount';
-import { JINGLE15, chooseCheckoutDiscount, discountSavings } from '../lib/checkoutAutoDiscount';
+import { discountSavings } from '../lib/checkoutAutoDiscount';
 import {
   createSquareCard, tokenizeSquareCard,
   createApplePayButton, createGooglePayButton, tokenizeWallet, tokenizeWalletWithContact,
@@ -120,7 +120,7 @@ function CheckIcon(props) {
 function OrderItemsPanel({
   cart, subtotal, discountTotal, codeDiscountAmount, appliedDiscount, shippingCost, addressEntered,
   grandTotal, discountCode, setDiscountCode, discountMessage, setDiscountMessage,
-  clearDiscount, handleApplyDiscount, hidePromotion = false, puertoRicoShippingNotice = false,
+  clearDiscount, handleApplyDiscount, hidePromotion = true, puertoRicoShippingNotice = false,
 }) {
   return (
     <div style={reviewCard}>
@@ -237,13 +237,8 @@ export default function CheckoutPage() {
   // contact/shipping state below so a refresh mid-checkout resumes instead
   // of starting over.
   const [savedProgress] = React.useState(loadCheckoutProgress);
-  const [skipAutoDiscount, setSkipAutoDiscount] = React.useState(savedProgress?.skipAutoDiscount === true);
-  // The ads-only Duo is already priced 30% below its regular listing; don't
-  // layer an additional automatic offer on that negotiated product price.
   const hasBootyDuoOffer = cart.some(item => item.id === BOOTY_DUO_AD_OFFER.id);
-  const eligibleAutoDiscount = skipAutoDiscount || process.env.NEXT_PUBLIC_AUTO_APPLY_JINGLE15 === 'false'
-    || hasBootyDuoOffer ? null : JINGLE15;
-  const appliedDiscount = chooseCheckoutDiscount(cartDiscount, eligibleAutoDiscount, total);
+  const appliedDiscount = cartDiscount;
   const codeDiscountAmount = discountSavings(appliedDiscount, total);
   const discountedTotal = Math.max(total - codeDiscountAmount, 0);
 
@@ -320,7 +315,6 @@ export default function CheckoutPage() {
   const stripeSubmitRef = React.useRef(null);
   const [error, setError] = React.useState('');
   const clearDiscount = React.useCallback(() => {
-    setSkipAutoDiscount(true);
     clearCartDiscount();
     setError(current => /discount|promo.*code/i.test(current) ? '' : current);
   }, [clearCartDiscount]);
@@ -335,8 +329,8 @@ export default function CheckoutPage() {
   // the form already filled in, rather than bouncing back to a blank
   // Step 1. Cleared on successful order.
   React.useEffect(() => {
-    saveCheckoutProgress({ step, email, newsletter, shipping, discountCode, skipAutoDiscount });
-  }, [step, email, newsletter, shipping, discountCode, skipAutoDiscount]);
+    saveCheckoutProgress({ step, email, newsletter, shipping, discountCode });
+  }, [step, email, newsletter, shipping, discountCode]);
 
   // Historical funnel counter (admin's funnel card) — reaching Step 2 for
   // the first time, deduped server-side per session so jumping back and
@@ -917,6 +911,7 @@ export default function CheckoutPage() {
             </section>
           </>}
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
+          {showPayment && <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />}
           <button type="submit" disabled={submitting || (showPayment && !paymentReady)}
             style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>
             {submitting ? 'Processing…' : showPayment ? 'Pay now' : 'Continue to payment'}
@@ -1169,6 +1164,7 @@ export default function CheckoutPage() {
 
                 {error && <p ref={errorRef} style={errorText}>{error}</p>}
 
+                <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />
                 <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
                   <button type="button" onClick={() => goToStep(1)} style={bigButtonSecondary} disabled={submitting}>
                     Back
@@ -1210,7 +1206,7 @@ export default function CheckoutPage() {
             ))}
           </div>
 
-          <div style={{ marginBottom: 16 }}><CheckoutDiscount discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} /></div>
+          <div style={{ marginBottom: 16 }}><CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} /></div>
 
           <div style={summaryRow}>
             <span style={{ color: T.soft }}>Subtotal</span>

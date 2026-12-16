@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { getStripe } from '../../../lib/stripeServer';
 import { validateCheckout } from '../../../lib/validateCheckout';
 import { EXPRESS_COUNTRIES, walletSessionFields } from '../../../lib/stripeExpressCheckout';
+import { purchaseMatchAllowed } from '../../../lib/metaPurchaseMatch.mjs';
 import { getBrowserContext } from '../../../lib/metaCapi';
 import { stripeCheckoutEnabled, stripeKV } from '../../../lib/stripeCheckout';
 
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
     const experimentAttribution = experimentTrackingExcluded ? null : snapshotExperimentAttribution(body.experiments, visitorIdFrom(req) || body.sessionId, body.experimentDevice);
     // Shopper-facing origin is separate from Stripe webhook/store identity.
     const metaSuccessOrigin = storefrontOrigins.has(requestOrigin) && req.headers.host === new URL(requestOrigin).host ? requestOrigin : null;
-    const pending = { experimentTrackingExcluded, experimentAttribution, origin, metaSuccessOrigin, amount: quote.total, items: quote.items, email: stripeCollectsDelivery ? null : body.email, shipping: stripeCollectsDelivery ? null : body.shipping, ...(express ? { express: true } : {}), ...(delivery ? { delivery: true } : {}), eventId: body.eventId, url: body.url, attribution: body.attribution, sessionId: body.sessionId, shippingProtection: Number(body.shippingProtection || 0), browser: getBrowserContext(req) };
+    const pending = { ...(!stripeCollectsDelivery && purchaseMatchAllowed(req.headers, 'anese_ads_consent') ? { purchaseMatchEligibleAt: Date.now() } : {}), experimentTrackingExcluded, experimentAttribution, origin, metaSuccessOrigin, amount: quote.total, items: quote.items, email: stripeCollectsDelivery ? null : body.email, shipping: stripeCollectsDelivery ? null : body.shipping, ...(express ? { express: true } : {}), ...(delivery ? { delivery: true } : {}), eventId: body.eventId, url: body.url, attribution: body.attribution, sessionId: body.sessionId, shippingProtection: Number(body.shippingProtection || 0), browser: getBrowserContext(req) };
     // A fresh express session can't be used until its client secret is returned.
     // Persist the order and session ID together before returning that secret.
     if (!express) {

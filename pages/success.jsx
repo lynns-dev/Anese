@@ -4,7 +4,7 @@ import Header from '../components/Header';
 import Marquee from '../components/Marquee';
 import Footer from '../components/Footer';
 import { useCart } from '../lib/useCart';
-import { fbTrack } from '../lib/fbPixel';
+import { trackVerifiedPurchase } from '../lib/browserPurchase';
 import { T, S } from '../lib/theme';
 import { trackCart } from '../lib/cartTracking';
 
@@ -24,24 +24,7 @@ export default function SuccessPage() {
     clear();
     try {
       if (!purchase) throw new Error('no purchase');
-      // The new Stripe path always lands on the same storefront host;
-      // ignore query/hash and never fire a second browser event on return.
-      const key = purchase.eventSourceUrl && purchase.eventId ? 'anese-meta-purchase:' + purchase.eventId : null;
-      if (key) {
-        const source = new URL(purchase.eventSourceUrl);
-        if (window.location.origin !== source.origin || window.location.pathname !== source.pathname ||
-            sessionStorage.getItem(key)) return;
-      }
-      const queued = fbTrack('Purchase', {
-        content_ids: purchase.contentIds,
-        content_type: 'product',
-        contents: purchase.contents,
-        num_items: purchase.contents?.reduce((sum, i) => sum + i.quantity, 0),
-        order_id: purchase.orderId,
-        value: purchase.amount,
-        currency: 'USD',
-      }, purchase.eventId);
-      if (key && queued) sessionStorage.setItem(key, '1');
+      trackVerifiedPurchase(purchase);
     } catch {
       // malformed sessionStorage value — nothing to track
     }

@@ -3,7 +3,7 @@ import React from 'react';
 import { useRouter } from 'next/router';
 import LoadingScreen from '../components/LoadingScreen';
 import { CartProvider, useCart } from '../lib/useCart';
-import { loadPixel, fbTrack } from '../lib/fbPixel';
+import { fbTrack } from '../lib/fbPixel';
 import { loadClarity } from '../lib/clarity';
 import { captureAttribution, getStoredAttribution, describeTrafficSource, fbcToSync, markFbcSynced } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
@@ -24,7 +24,6 @@ import SignupPopup from '../components/SignupPopup';
 const SIGNUP_POPUP_EXCLUDED_PREFIXES = ['/birthday', '/admin', '/checkout', '/offer', '/success', '/amazon-pay', '/unsubscribe'];
 
 const HEARTBEAT_MS = 10000;
-const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
 
 // Fire-and-forget analytics pings live here (inside CartProvider, so it can
@@ -64,26 +63,20 @@ function Tracking() {
     lastActiveFieldRef.current = null;
   }, [router.pathname]);
 
-  // Meta Pixel — never on /admin, that traffic isn't customer activity, and
-  // never for visitors outside the US (middleware.js tags them), who can't
-  // order and would only pollute ad audiences. With the Pixel not loaded,
-  // every fbTrack() call is a no-op.
-  React.useEffect(() => {
-    if (isAdmin || isProbe || !PIXEL_ID) return;
-    if (/(?:^|; )anese_geo=outside(?:;|$)/.test(document.cookie)) return;
-    loadPixel(PIXEL_ID);
-  }, [isAdmin, isProbe]);
-
   // Microsoft Clarity — session recording/heatmaps, same admin exclusion.
   React.useEffect(() => {
     if (isAdmin || !CLARITY_PROJECT_ID) return;
     loadClarity(CLARITY_PROJECT_ID);
   }, [isAdmin]);
 
+  const lastPixelPage = React.useRef(null);
   React.useEffect(() => {
-    if (isAdmin) return;
-    if (!isProbe) fbTrack('PageView');
-  }, [router.asPath, isAdmin, isProbe]);
+    if (isAdmin || isProbe) { lastPixelPage.current = null; return; }
+    if (!router.isReady) return;
+    const page = router.asPath.split('#')[0];
+    if (lastPixelPage.current === page) return;
+    if (fbTrack('PageView')) lastPixelPage.current = page;
+  }, [router.asPath, router.isReady, isAdmin, isProbe]);
 
   // Which ad/campaign brought this visitor in — captured on every page load
   // so a landing page deep in the site (not just "/") still gets credit.

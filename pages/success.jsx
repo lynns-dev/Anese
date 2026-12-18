@@ -30,9 +30,9 @@ export default function SuccessPage() {
       if (key) {
         const source = new URL(purchase.eventSourceUrl);
         if (window.location.origin !== source.origin || window.location.pathname !== source.pathname ||
-            typeof window.fbq !== 'function' || sessionStorage.getItem(key)) return;
+            sessionStorage.getItem(key)) return;
       }
-      fbTrack('Purchase', {
+      const queued = fbTrack('Purchase', {
         content_ids: purchase.contentIds,
         content_type: 'product',
         contents: purchase.contents,
@@ -41,7 +41,7 @@ export default function SuccessPage() {
         value: purchase.amount,
         currency: 'USD',
       }, purchase.eventId);
-      if (key) sessionStorage.setItem(key, '1');
+      if (key && queued) sessionStorage.setItem(key, '1');
     } catch {
       // malformed sessionStorage value — nothing to track
     }

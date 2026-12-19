@@ -1,9 +1,21 @@
 import React from 'react';
+import ProductVisual from './ProductVisual';
+import { FREE_GIFT, getCheckoutProductById } from '../lib/products';
 import { T } from '../lib/theme';
 import { getDeliveryEstimate } from '../lib/deliveryEstimate';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const heading = { fontFamily: T.sans, fontSize: 18, lineHeight: '24px', fontWeight: 700, margin: 0 };
+
+const thumbnail = {
+  width: 40, height: 40, borderRadius: 6, overflow: 'hidden',
+  border: `1px solid ${T.line}`, background: '#fff', boxSizing: 'border-box',
+};
+
+function itemImages(item) {
+  const product = item.id === FREE_GIFT.id ? FREE_GIFT : getCheckoutProductById(item.id);
+  return product?.images?.length ? product.images : item.images;
+}
 
 function DeliveryEstimate() {
   const [estimate, setEstimate] = React.useState(null);
@@ -27,7 +39,8 @@ function DeliveryEstimate() {
   if (!estimate) return null;
   return (
     <div style={{ borderBottom: `1px solid ${T.line}`, paddingBottom: 12 }}>
-      <h2 style={heading}>Estimated delivery: {estimate.range}</h2>
+      <p style={{ fontSize: 13, lineHeight: '18px', margin: '0 0 2px', color: T.soft }}>Arrival by</p>
+      <h2 style={heading}>{estimate.range}</h2>
       <p style={{ fontSize: 14, lineHeight: '20px', margin: '4px 0 0' }}>
         If you order in the next <strong>{estimate.countdown}</strong>
       </p>
@@ -37,18 +50,20 @@ function DeliveryEstimate() {
 
 export default function PayOrderRecap({ items, total, estimatedTotal, eligibleDelivery }) {
   return (
-    <section aria-labelledby="pay-order-summary" style={{
+    <section aria-label="Order summary" style={{
       border: `1px solid ${T.line}`, borderRadius: 6, padding: 16,
       display: 'grid', gap: 12, marginTop: 24, background: '#fafafa', color: T.ink,
     }}>
       {eligibleDelivery && <DeliveryEstimate />}
       <div>
-        <h2 id="pay-order-summary" style={heading}>Order summary</h2>
-        <ul role="list" style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 8 }}>
+        <ul role="list" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
           {items.map(item => (
-            <li key={item.id} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, fontSize: 14, lineHeight: '20px' }}>
+            <li key={item.id} style={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', alignItems: 'center', gap: 8, fontSize: 14, lineHeight: '20px' }}>
+              <div aria-hidden="true" style={thumbnail}>
+                <ProductVisual id={item.id} images={itemImages(item)} width={40} staticImage />
+              </div>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.quantity} × {item.name}</span>
-              <span style={{ flexShrink: 0 }}>{item.price === 0 ? 'Free' : currency.format(item.price * item.quantity)}</span>
+              <span style={{ whiteSpace: 'nowrap' }}>{item.price === 0 ? 'Free' : currency.format(item.price * item.quantity)}</span>
             </li>
           ))}
         </ul>

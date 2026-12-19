@@ -650,12 +650,16 @@ export default function CheckoutPage() {
     setCheckingDiscount(true);
     setError(current => /discount|promo.*code/i.test(current) ? '' : current);
     setDiscountMessage('Checking…');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     const data = await applyDiscount(code, {
+      signal: controller.signal,
       preserveOnFailure: true,
       checkoutFallback: true,
       shouldApply: candidate => !(hasBootyDuoOffer && findCheckoutFallbackDiscount(candidate.code))
         && discountSavings(candidate, total) >= discountSavings(appliedDiscount, total),
     }).finally(() => {
+      clearTimeout(timeout);
       checkingDiscountRef.current = false;
       setCheckingDiscount(false);
     });

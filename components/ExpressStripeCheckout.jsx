@@ -190,8 +190,8 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
   // Reserve the same row for the skeleton and the eventual wallet buttons.
   const visible = available || loading;
   return <div style={{ position: 'relative' }}><section aria-label="Express checkout" aria-hidden={!visible} aria-busy={loading || undefined}
-    style={visible ? { marginBottom: 20 } : pendingElement}>
-    <p style={{ fontSize: 12, color: T.ink, textAlign: 'center', margin: '0 0 10px' }}>
+    style={visible ? { marginBottom: 24 } : pendingElement}>
+    <p style={{ fontSize: 18, fontWeight: 700, lineHeight: '24px', color: T.ink, textAlign: 'center', margin: '0 0 12px' }}>
       {loading ? <span role="status">Loading express checkout…</span> : 'Express checkout'}
     </p>
     <div style={{ position: 'relative' }}>
@@ -199,7 +199,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
       <div ref={mount} aria-hidden={!available} style={available ? { minHeight: 56 } : { ...pendingElement, minHeight: 56 }} />
     </div>
     {error && <p role="alert" style={{ margin: '8px 0', color: '#a13d2b' }}>{error}</p>}
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, color: T.soft, fontSize: 12 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, color: T.soft, fontSize: 12 }}>
       <span style={{ flex: 1, height: 1, background: T.line }} /><span>OR</span><span style={{ flex: 1, height: 1, background: T.line }} />
     </div>
     <style jsx>{`
@@ -207,7 +207,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         height: 56px;
       }
       .express-skeleton span {

@@ -890,18 +890,7 @@ export default function CheckoutPage() {
             freeShipping={standardShippingCost === 0} disabled={submitting || checkingDiscount} onBusy={setSubmitting}
             getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
 
-          <section style={showPayment ? { marginBottom: 20 } : { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none', visibility: 'hidden' }}
-            aria-hidden={!showPayment} inert={showPayment ? undefined : ''} aria-labelledby="checkout-payment" data-pay-section="payment">
-            <h1 id="checkout-payment" style={stepTitle} tabIndex={showPayment ? -1 : undefined} ref={showPayment ? stripeStepHeadingRef : undefined}>Payment</h1>
-            {helpAt('payment')}
-            <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
-            <DeferredStripePayment validateRef={validatePaymentRef} onComplete={setPaymentComplete} onStartupError={setStripeStartupError}
-              submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
-              getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
-              getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
-                discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
-                eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-          </section>          {!showPayment && <>
+         {!showPayment && <>
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
@@ -925,7 +914,7 @@ export default function CheckoutPage() {
           {showPayment && <>
             <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: '12px 13px', fontSize: 13 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '5px 12px' }}>
-                <h2 style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h2>
+                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h1>
                 <button type="button" disabled={submitting} onClick={() => goToStep(1)}
                   style={{ border: 0, padding: '4px 0', background: 'transparent', color: T.ink, font: 'inherit', textDecoration: 'underline', cursor: submitting ? 'default' : 'pointer' }}>
                   Change contact or delivery
@@ -947,6 +936,18 @@ export default function CheckoutPage() {
               </div>}
             </section>
           </>}
+          <section style={showPayment ? section : { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none', visibility: 'hidden' }}
+            aria-hidden={!showPayment} inert={showPayment ? undefined : ''} aria-labelledby="checkout-payment" data-pay-section="payment">
+            <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
+            {helpAt('payment')}
+            <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
+            <DeferredStripePayment validateRef={validatePaymentRef} onComplete={setPaymentComplete} onStartupError={setStripeStartupError}
+              submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
+              getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
+              getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
+                discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
+                eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+          </section>
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
           {showPayment && <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />}
           <div data-pay-section="pay">

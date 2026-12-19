@@ -915,7 +915,7 @@ export default function CheckoutPage() {
           {showPayment && <>
             <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: 16, fontSize: 13 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px 12px', marginBottom: 8 }}>
-                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={sectionTitle}>Contact & delivery</h1>
+                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={sectionTitle}>Delivering to</h1>
                 <button type="button" disabled={submitting} onClick={() => goToStep(1)}
                   style={{ border: 0, padding: '4px 0', background: 'transparent', color: T.ink, font: 'inherit', textDecoration: 'underline', cursor: submitting ? 'default' : 'pointer' }}>
                   Change contact or delivery

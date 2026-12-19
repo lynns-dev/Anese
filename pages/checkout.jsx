@@ -162,9 +162,9 @@ function OrderItemsPanel({
           <span style={{ color: T.soft }}>Shipping</span>
           <span>{!addressEntered ? 'Enter address' : (shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`)}</span>
         </div>
-        {puertoRicoShippingNotice && <p style={{ color: T.soft, fontSize: 13, margin: '4px 0 8px' }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
-        <div style={{ ...summaryRow, borderTop: `1px solid ${T.line}`, paddingTop: 12, marginTop: 4 }}>
-          <span style={{ fontFamily: T.sans, fontSize: 17, fontWeight: 700 }}>Total</span>
+        {puertoRicoShippingNotice && <p style={{ color: T.soft, fontSize: 13, margin: '8px 0' }}>Allow at least 10 days in transit to Puerto Rico. Mainland delivery estimates and holiday deadlines do not apply.</p>}
+        <div style={{ ...summaryRow, borderTop: `1px solid ${T.line}`, paddingTop: 12, marginTop: 8 }}>
+          <span style={{ fontFamily: T.sans, fontSize: 18, lineHeight: '24px', fontWeight: 700 }}>Total</span>
           <span style={{ fontFamily: T.sans, fontSize: 20, fontWeight: 700 }}>${grandTotal.toFixed(2)}</span>
         </div>
       </div>
@@ -831,9 +831,10 @@ export default function CheckoutPage() {
   if (!hydrated || cart.length === 0) return null;
 
   if (STRIPE_ONLY) {
-    const oneInput = { ...bigInput, height: 52, padding: '0 13px', border: '1px solid #aaa', borderRadius: 6 };
+    const oneInput = { ...bigInput, height: 52, padding: '0 12px', border: '1px solid #aaa', borderRadius: 6 };
     const section = { marginTop: 24 };
-    const oneLabel = { fontSize: 14, margin: '16px 0 8px', fontWeight: 600, color: T.ink };
+    const oneLabel = { fontSize: 14, margin: '12px 0 8px', fontWeight: 600, color: T.ink };
+    const sectionTitle = { ...stepTitle, fontSize: 18, lineHeight: '24px', fontWeight: 700 };
     const showPayment = step === 2 && stripeAddressReady;
     const paymentBlock = checkingDiscount ? { target: 'pay', message: 'Checking your order total. Please wait a moment.' }
       : !sameBilling && !separateBillingReady ? { target: 'billing', message: 'Complete the billing address or use your shipping address.' }
@@ -856,7 +857,7 @@ export default function CheckoutPage() {
     };
     const helpAt = target => payHelp === target && paymentBlock?.target === target
       ? <p id="checkout-pay-help" role="alert" style={{ ...errorText, margin: '8px 0' }}>{paymentBlock.message}</p> : null;
-    const actionStyle = { ...bigButton, height: 54, borderRadius: 6, marginTop: 22 };
+    const actionStyle = { ...bigButton, height: 54, borderRadius: 6, marginTop: 24 };
     return (
       <OnePageCheckout total={grandTotal} summary={<OrderItemsPanel cart={cart} subtotal={subtotal} discountTotal={discountTotal}
         codeDiscountAmount={codeDiscountAmount} appliedDiscount={appliedDiscount} shippingCost={shippingCost} addressEntered={addressEntered}
@@ -892,16 +893,16 @@ export default function CheckoutPage() {
 
          {!showPayment && <>
           <section aria-labelledby="checkout-contact">
-            <h1 id="checkout-contact" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
+            <h1 id="checkout-contact" style={sectionTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
               onBlur={handleEmailBlur} style={{ ...oneInput, marginTop: 12 }} autoComplete="email" required />
-            <label style={checkboxLabel}>
+            <label style={{ ...checkboxLabel, gap: 8 }}>
               <input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} />
               Email me with news and offers
             </label>
           </section>
           <section style={section} aria-labelledby="checkout-delivery">
-            <h2 id="checkout-delivery" style={stepTitle}>Delivery</h2>
+            <h2 id="checkout-delivery" style={sectionTitle}>Delivery</h2>
             <label htmlFor="checkout-country" style={{ display: 'block', ...oneLabel }}>Country/Region</label>
             <select id="checkout-country" aria-label="Country/Region" defaultValue="United States" style={{ ...oneInput, marginBottom: 8 }}>
               <option>United States</option>
@@ -912,9 +913,9 @@ export default function CheckoutPage() {
 
           </>}
           {showPayment && <>
-            <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: '12px 13px', fontSize: 13 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '5px 12px' }}>
-                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h1>
+            <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: 16, fontSize: 13 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px 12px', marginBottom: 8 }}>
+                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={sectionTitle}>Contact & delivery</h1>
                 <button type="button" disabled={submitting} onClick={() => goToStep(1)}
                   style={{ border: 0, padding: '4px 0', background: 'transparent', color: T.ink, font: 'inherit', textDecoration: 'underline', cursor: submitting ? 'default' : 'pointer' }}>
                   Change contact or delivery
@@ -926,8 +927,8 @@ export default function CheckoutPage() {
             </div>
             <section style={section} aria-labelledby="checkout-billing" data-pay-section="billing">
               {helpAt('billing')}
-              <h2 id="checkout-billing" style={{ ...oneLabel, marginTop: 0 }}>Billing address</h2>
-              <label style={{ ...checkboxLabel, marginTop: 0 }}>
+              <h2 id="checkout-billing" style={{ ...sectionTitle, marginBottom: 12 }}>Billing address</h2>
+              <label style={{ ...checkboxLabel, marginTop: 0, gap: 8 }}>
                 <input type="checkbox" checked={sameBilling} onChange={(e) => setSameBilling(e.target.checked)} />
                 Use shipping address as billing address
               </label>
@@ -938,9 +939,9 @@ export default function CheckoutPage() {
           </>}
           <section style={showPayment ? section : { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none', visibility: 'hidden' }}
             aria-hidden={!showPayment} inert={showPayment ? undefined : ''} aria-labelledby="checkout-payment" data-pay-section="payment">
-            <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
+            <h2 id="checkout-payment" style={sectionTitle}>Payment</h2>
             {helpAt('payment')}
-            <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
+            <p style={{ fontSize: 14, color: T.soft, margin: '8px 0 12px' }}>All transactions are secure and encrypted.</p>
             <DeferredStripePayment validateRef={validatePaymentRef} onComplete={setPaymentComplete} onStartupError={setStripeStartupError}
               submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
               getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}

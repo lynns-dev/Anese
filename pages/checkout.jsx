@@ -3,16 +3,17 @@ import StripeCheckoutButton from '../components/StripeCheckoutButton';
 import DeferredStripePayment from '../components/DeferredStripePayment';
 import ExpressStripeCheckout from '../components/ExpressStripeCheckout';
 import CheckoutDiscount from '../components/CheckoutDiscount';
+import PayOrderRecap from '../components/PayOrderRecap';
 import { paymentFetch } from '../lib/paymentFetch';
 import ShopPayWallet from '../components/ShopPayWallet';
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import ProductVisual from '../components/ProductVisual';
-import AddressFields from '../components/AddressFields';
+import AddressFields, { US_STATES } from '../components/AddressFields';
 import { isPuertoRicoAddress, puertoRicoShippingAddressError } from '../lib/puertoRicoShipping';
 import { useCart } from '../lib/useCart';
-import { BOOTY_DUO_AD_OFFER } from '../lib/products';
+import { BOOTY_DUO_AD_OFFER, FREE_GIFT, getCheckoutProductById } from '../lib/products';
 import { checkoutDiscountLabel, findCheckoutFallbackDiscount } from '../lib/checkoutFallbackDiscount';
 import { discountSavings } from '../lib/checkoutAutoDiscount';
 import {
@@ -458,6 +459,16 @@ export default function CheckoutPage() {
   const standardShippingCost = shippingFor(total);
   const shippingCost = addressEntered && cart.length > 0 ? standardShippingCost : 0;
   const grandTotal = discountedTotal + shippingCost;
+  // The owner confirmed current active-catalog stock. Do not extend the
+  // mainland standard estimate to unsupported routes or stale cart lines.
+  const eligibleDelivery = addressEntered && !puertoRico && US_STATES.includes(shipping.state) &&
+    !['AK', 'HI'].includes(shipping.state) && /^\d{5}(?:-\d{4})?$/.test(shipping.zip.trim()) &&
+    shipping.method == null && cart.length > 0 && cart.every(item => {
+      const product = item.id === FREE_GIFT.id ? FREE_GIFT : getCheckoutProductById(item.id);
+      return product && !product.archived && !product.soldOut && !product.preorder && product.inStock !== false &&
+        Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= (item.id === FREE_GIFT.id ? 1 : 20) &&
+        (typeof product.stock !== 'number' || item.quantity <= product.stock);
+    });
   const stripeAddressReady = addressEntered && Boolean(shipping.name?.trim()) &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const separateBillingReady = [billing.name, billing.address, billing.city, billing.state, billing.zip].every(value => value?.trim());
@@ -952,6 +963,8 @@ export default function CheckoutPage() {
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
           {showPayment && <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />}
           <div data-pay-section="pay">
+            {showPayment && <PayOrderRecap items={cart} total={grandTotal} eligibleDelivery={eligibleDelivery}
+              estimatedTotal={checkingDiscount || !stripeReady} />}
             {helpAt('pay')}
             <button type="submit" disabled={submitting} aria-disabled={showPayment && !paymentReady || undefined}
               aria-describedby={showPayment && payHelp === paymentBlock?.target ? 'checkout-pay-help' : undefined}
@@ -1213,6 +1226,8 @@ export default function CheckoutPage() {
                 {error && <p ref={errorRef} style={errorText}>{error}</p>}
 
                 <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />
+                <PayOrderRecap items={cart} total={grandTotal} eligibleDelivery={eligibleDelivery}
+                  estimatedTotal={checkingDiscount || !addressEntered} />
                 <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
                   <button type="button" onClick={() => goToStep(1)} style={bigButtonSecondary} disabled={submitting}>
                     Back

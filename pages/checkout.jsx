@@ -43,7 +43,7 @@ import { shippingFor } from '../lib/shipping';
 // A 2-step flow (Shipping -> Payment), modeled on Apple's own checkout
 // (large touch-friendly fields/buttons) rather than the old single
 // long-scroll form — brand colors/fonts stay ANESE's own, not Apple's blue.
-// Payment is the final step: its submit button ("Place order") tokenizes
+// Payment is the final step: its submit button ("Place your order") tokenizes
 // and charges the card directly rather than advancing to a separate review
 // step. Each step is real, native <form> validation (required/type="email"
 // on visible fields only — a step's inputs aren't in the DOM at all while
@@ -737,7 +737,7 @@ export default function CheckoutPage() {
   };
 
   // Apple Pay / Google Pay only render their own button — there's
-  // no "Place order" click to hang the usual form-level required-field
+  // no "Place your order" click to hang the usual form-level required-field
   // validation off of, so this checks email/shipping directly before
   // approving (belt-and-suspenders here since Step 2 can't be reached
   // without Step 1's own native validation having already passed).
@@ -974,7 +974,7 @@ export default function CheckoutPage() {
                 showPayHelp(e.currentTarget.form);
               }}
               style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>
-              {submitting ? 'Processing…' : showPayment ? 'Pay now' : 'Continue to payment'}
+              {submitting ? 'Processing…' : showPayment ? 'Place your order' : 'Continue to payment'}
             </button>
           </div>
         </form>
@@ -1233,7 +1233,7 @@ export default function CheckoutPage() {
                     Back
                   </button>
                   <button type="submit" disabled={submitting || !(STRIPE_ONLY ? stripeReady : squareReady)} style={{ ...bigButton, flex: 1, opacity: submitting || !(STRIPE_ONLY ? stripeReady : squareReady) ? 0.6 : 1 }}>
-                    {submitting ? 'Processing…' : `Place order — $${grandTotal.toFixed(2)}`}
+                    {submitting ? 'Processing…' : 'Place your order'}
                   </button>
                 </div>
 

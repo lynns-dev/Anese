@@ -236,11 +236,11 @@ export default function DeferredStripePayment({ getPayload, getBillingAddress, s
   }, [connected, key, email, shippingKey]);
 
   const visible = entry?.key === key && entry === control.current && !failed;
-  return <div style={{ border: '1px solid #aaa', borderRadius: 6, padding: 13, background: '#fff', position: 'relative' }}>
+  return <div style={{ border: '1px solid #aaa', borderRadius: 6, padding: 12, background: '#fff', position: 'relative' }}>
     <div ref={mount} inert={visible ? undefined : ''} aria-hidden={!visible}
-      style={visible ? { minHeight: 108 } : { minHeight: 108, opacity: 0, position: 'absolute', left: 13, right: 13, pointerEvents: 'none' }} />
+      style={visible ? { minHeight: 108 } : { minHeight: 108, opacity: 0, position: 'absolute', left: 12, right: 12, pointerEvents: 'none' }} />
     {!visible && (failed ? <>
-      <p role="alert" style={{ margin: '0 0 10px' }}>{failed}</p>
+      <p role="alert" style={{ margin: '0 0 8px' }}>{failed}</p>
       <button type="button" onClick={() => { onError(''); setRetry(n => n + 1); }} disabled={disabled}>Retry payment fields</button>
     </> : <p role="status" style={{ minHeight: 108, boxSizing: 'border-box', margin: 0 }}>Loading secure payment options…</p>)}
   </div>;

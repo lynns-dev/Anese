@@ -225,11 +225,6 @@ function ReviewsCarousel({ reviews }) {
 }
 
 export default function CheckoutPage() {
-  const walletBoot = React.useMemo(() => {
-    let settle;
-    const mounted = new Promise(resolve => { settle = resolve; });
-    return { mounted, settle };
-  }, []);
   const router = useRouter();
   const { cart, total, hydrated, clear, appliedDiscount: cartDiscount, applyDiscount, clearDiscount: clearCartDiscount } = useCart();
 
@@ -301,7 +296,7 @@ export default function CheckoutPage() {
   const [expressGoogleAvailable, setExpressGoogleAvailable] = React.useState(false);
 
   // Discount + UI state
-  const [discountCode, setDiscountCode] = React.useState(savedProgress?.discountCode ?? '');
+  const [discountCode, setDiscountCode] = React.useState('');
   const [discountMessage, setDiscountMessage] = React.useState('');
   // Mobile-only order summary accordion — collapsed by default so a
   // shopper isn't scrolling past the full itemized breakdown before
@@ -312,6 +307,12 @@ export default function CheckoutPage() {
   const [sameBilling, setSameBilling] = React.useState(true);
   const [billing, setBilling] = React.useState(EMPTY_ADDRESS);
   const [stripeReady, setStripeReady] = React.useState(false);
+  const [paymentComplete, setPaymentComplete] = React.useState(false);
+  const [stripeStartupError, setStripeStartupError] = React.useState(false);
+  const [payHelp, setPayHelp] = React.useState(null);
+  const [checkingDiscount, setCheckingDiscount] = React.useState(false);
+  const checkingDiscountRef = React.useRef(false);
+  const validatePaymentRef = React.useRef(null);
   const stripeSubmitRef = React.useRef(null);
   const [error, setError] = React.useState('');
   const clearDiscount = React.useCallback(() => {
@@ -324,13 +325,13 @@ export default function CheckoutPage() {
   const errorRef = React.useRef(null);
   const formTopRef = React.useRef(null);
 
-  // Mirrors step/email/newsletter/shipping/discount to sessionStorage on
+  // Mirrors step/email/newsletter/shipping to sessionStorage on
   // every change so a mid-checkout refresh resumes on the same step with
   // the form already filled in, rather than bouncing back to a blank
   // Step 1. Cleared on successful order.
   React.useEffect(() => {
-    saveCheckoutProgress({ step, email, newsletter, shipping, discountCode });
-  }, [step, email, newsletter, shipping, discountCode]);
+    saveCheckoutProgress({ step, email, newsletter, shipping });
+  }, [step, email, newsletter, shipping]);
 
   // Historical funnel counter (admin's funnel card) — reaching Step 2 for
   // the first time, deduped server-side per session so jumping back and
@@ -644,7 +645,9 @@ export default function CheckoutPage() {
   const handleApplyDiscount = async (codeArg) => {
     // The sale callout passes its code; the Apply button passes a click event.
     const code = typeof codeArg === 'string' ? codeArg : discountCode;
-    if (!code.trim()) return null;
+    if (!code.trim() || submitting || checkingDiscountRef.current) return null;
+    checkingDiscountRef.current = true;
+    setCheckingDiscount(true);
     setError(current => /discount|promo.*code/i.test(current) ? '' : current);
     setDiscountMessage('Checking…');
     const data = await applyDiscount(code, {
@@ -652,6 +655,9 @@ export default function CheckoutPage() {
       checkoutFallback: true,
       shouldApply: candidate => !(hasBootyDuoOffer && findCheckoutFallbackDiscount(candidate.code))
         && discountSavings(candidate, total) >= discountSavings(appliedDiscount, total),
+    }).finally(() => {
+      checkingDiscountRef.current = false;
+      setCheckingDiscount(false);
     });
     if (data.valid && data.applied === false) {
       setDiscountMessage(hasBootyDuoOffer && findCheckoutFallbackDiscount(data.code)
@@ -825,7 +831,27 @@ export default function CheckoutPage() {
     const section = { marginTop: 24 };
     const oneLabel = { fontSize: 14, margin: '16px 0 8px', fontWeight: 600, color: T.ink };
     const showPayment = step === 2 && stripeAddressReady;
-    const paymentReady = stripeReady && (sameBilling || separateBillingReady);
+    const paymentBlock = checkingDiscount ? { target: 'pay', message: 'Checking your order total. Please wait a moment.' }
+      : !sameBilling && !separateBillingReady ? { target: 'billing', message: 'Complete the billing address or use your shipping address.' }
+      : !stripeReady ? { target: 'payment', message: stripeStartupError ? 'Payment fields didn’t load. Use Retry payment fields.' : 'Secure payment is connecting. Give it a moment.' }
+      : !paymentComplete ? { target: 'payment', message: 'Complete the payment details below to continue.' }
+      : null;
+    const paymentReady = !paymentBlock;
+    const showPayHelp = form => {
+      if (!paymentBlock || !form) return;
+      const { target } = paymentBlock;
+      setPayHelp(target);
+      requestAnimationFrame(() => {
+        const section = form.querySelector(`[data-pay-section="${target}"]`);
+        section?.scrollIntoView({ block: 'nearest' });
+        const invalid = section?.querySelector('input:invalid, select:invalid');
+        if (invalid) invalid.reportValidity();
+        else if (target === 'payment' && stripeReady && !paymentComplete) void validatePaymentRef.current?.();
+        else section?.querySelector('button:not(:disabled), input, select')?.focus({ preventScroll: true });
+      });
+    };
+    const helpAt = target => payHelp === target && paymentBlock?.target === target
+      ? <p id="checkout-pay-help" role="alert" style={{ ...errorText, margin: '8px 0' }}>{paymentBlock.message}</p> : null;
     const actionStyle = { ...bigButton, height: 54, borderRadius: 6, marginTop: 22 };
     return (
       <OnePageCheckout total={grandTotal} summary={<OrderItemsPanel cart={cart} subtotal={subtotal} discountTotal={discountTotal}
@@ -833,7 +859,7 @@ export default function CheckoutPage() {
         grandTotal={grandTotal} discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage}
         setDiscountMessage={setDiscountMessage} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount}
         hidePromotion puertoRicoShippingNotice={puertoRico} />}>
-        <form onSubmit={async (e) => {
+        <form style={{ position: 'relative' }} aria-label={showPayment ? 'Payment details' : 'Contact and delivery'} onSubmit={async (e) => {
           e.preventDefault();
           if (submitting) return;
           if (!showPayment) {
@@ -848,14 +874,30 @@ export default function CheckoutPage() {
             goToStep(2);
             return;
           }
-          if (!paymentReady) return;
+          if (!paymentReady || checkingDiscountRef.current || !stripeSubmitRef.current) {
+            showPayHelp(e.currentTarget);
+            return;
+          }
+          setPayHelp(null);
           setError('');
-          await stripeSubmitRef.current?.();
+          await stripeSubmitRef.current();
         }}>
           <ExpressStripeCheckout amount={discountedTotal + standardShippingCost} items={cart} discountCode={appliedDiscount?.code || ''}
-            freeShipping={standardShippingCost === 0} disabled={submitting} onBusy={setSubmitting} onSettled={walletBoot.settle}
+            freeShipping={standardShippingCost === 0} disabled={submitting || checkingDiscount} onBusy={setSubmitting}
             getContext={() => ({ eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-          {!showPayment && <>
+
+          <section style={showPayment ? { marginBottom: 20 } : { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none', visibility: 'hidden' }}
+            aria-hidden={!showPayment} inert={showPayment ? undefined : ''} aria-labelledby="checkout-payment" data-pay-section="payment">
+            <h1 id="checkout-payment" style={stepTitle} tabIndex={showPayment ? -1 : undefined} ref={showPayment ? stripeStepHeadingRef : undefined}>Payment</h1>
+            {helpAt('payment')}
+            <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
+            <DeferredStripePayment validateRef={validatePaymentRef} onComplete={setPaymentComplete} onStartupError={setStripeStartupError}
+              submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
+              getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
+              getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
+                discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
+                eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+          </section>          {!showPayment && <>
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={stepTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
             <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
@@ -879,7 +921,7 @@ export default function CheckoutPage() {
           {showPayment && <>
             <div style={{ background: '#fafafa', border: '1px solid #ddd', borderRadius: 6, padding: '12px 13px', fontSize: 13 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '5px 12px' }}>
-                <h1 ref={stripeStepHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h1>
+                <h2 style={{ margin: 0, fontSize: 'inherit' }}>Contact & delivery</h2>
                 <button type="button" disabled={submitting} onClick={() => goToStep(1)}
                   style={{ border: 0, padding: '4px 0', background: 'transparent', color: T.ink, font: 'inherit', textDecoration: 'underline', cursor: submitting ? 'default' : 'pointer' }}>
                   Change contact or delivery
@@ -889,7 +931,8 @@ export default function CheckoutPage() {
               <div style={{ overflowWrap: 'anywhere' }}>{email.trim()}</div>
               <div style={{ overflowWrap: 'anywhere' }}>{[shipping.address, shipping.apt, shipping.city, `${shipping.state} ${shipping.zip}`].filter(Boolean).join(', ')}</div>
             </div>
-            <section style={section} aria-labelledby="checkout-billing">
+            <section style={section} aria-labelledby="checkout-billing" data-pay-section="billing">
+              {helpAt('billing')}
               <h2 id="checkout-billing" style={{ ...oneLabel, marginTop: 0 }}>Billing address</h2>
               <label style={{ ...checkboxLabel, marginTop: 0 }}>
                 <input type="checkbox" checked={sameBilling} onChange={(e) => setSameBilling(e.target.checked)} />
@@ -899,23 +942,22 @@ export default function CheckoutPage() {
                 <AddressFields value={billing} onChange={setBilling} idPrefix="bill" inputStyle={oneInput} simplified allowPuertoRico />
               </div>}
             </section>
-            <section style={section} aria-labelledby="checkout-payment">
-              <h2 id="checkout-payment" style={stepTitle}>Payment</h2>
-              <p style={{ fontSize: 14, color: T.soft, margin: '5px 0 12px' }}>All transactions are secure and encrypted.</p>
-              <DeferredStripePayment walletMounted={walletBoot.mounted}
-                submitRef={stripeSubmitRef} onReady={setStripeReady} onBusy={setSubmitting} disabled={submitting} onError={setError}
-                getBillingAddress={() => sameBilling ? shipping : separateBillingReady ? billing : null}
-                getPayload={() => ({ amount: discountedTotal + standardShippingCost, items: cart, email: email.trim(), shipping: { ...shipping, method: null },
-                  discountCode: appliedDiscount?.code || '', freeShipping: standardShippingCost === 0, shippingProtection: 0,
-                  eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
-            </section>
           </>}
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
           {showPayment && <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />}
-          <button type="submit" disabled={submitting || (showPayment && !paymentReady)}
-            style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>
-            {submitting ? 'Processing…' : showPayment ? 'Pay now' : 'Continue to payment'}
-          </button>
+          <div data-pay-section="pay">
+            {helpAt('pay')}
+            <button type="submit" disabled={submitting} aria-disabled={showPayment && !paymentReady || undefined}
+              aria-describedby={showPayment && payHelp === paymentBlock?.target ? 'checkout-pay-help' : undefined}
+              onClick={e => {
+                if (!showPayment || paymentReady) return;
+                e.preventDefault();
+                showPayHelp(e.currentTarget.form);
+              }}
+              style={{ ...actionStyle, opacity: submitting || (showPayment && !paymentReady) ? 0.6 : 1 }}>
+              {submitting ? 'Processing…' : showPayment ? 'Pay now' : 'Continue to payment'}
+            </button>
+          </div>
         </form>
       </OnePageCheckout>
     );

@@ -119,7 +119,7 @@ export default function DeferredStripePayment({ getPayload, getBillingAddress, s
       const { value: Stripe } = await stripeLoader;
       if (!active()) return;
       if (!Stripe) { fail(STARTUP_FALLBACK); return; }
-      const sdk = Stripe(publicKey).initCheckoutElementsSdk({
+      const sdk = Stripe(data.publishableKey || publicKey).initCheckoutElementsSdk({
         clientSecret: data.clientSecret,
         elementsOptions: {
           loader: 'never', savedPaymentMethod: { enableSave: 'never' },

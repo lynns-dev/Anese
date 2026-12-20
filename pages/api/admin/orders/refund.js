@@ -5,7 +5,7 @@
 // calling the payment API. This route is admin-only (protected by
 // middleware.js's session check on /api/admin/*).
 
-import { getStripe } from '../../../../lib/stripeServer';
+import { getStripe, retrieveAcrossStripeAccounts } from '../../../../lib/stripeServer';
 import { refundCapture } from '../../../../lib/paypal';
 import { refundCharge as refundQuickBooksCharge } from '../../../../lib/qbPaymentsServer';
 import { refundCharge as refundBankfulCharge } from '../../../../lib/bankfulServer';
@@ -26,7 +26,19 @@ export default async function handler(req, res) {
     if (!orderId || !processor) return res.status(400).json({ error: 'Missing order id or processor' });
 
     if (processor === 'stripe') {
-      const stripe = getStripe();
+      let stripe = getStripe();
+      if (process.env.STRIPE_MIGRATION_SECRET_KEY) {
+        if (!/^pi_[a-zA-Z0-9]+$/.test(orderId)) return res.status(400).json({ error: 'Invalid Stripe payment identifier.' });
+        const found = await retrieveAcrossStripeAccounts(client => client.paymentIntents.retrieve(orderId));
+        const origin = process.env.STRIPE_CHECKOUT_ORIGIN?.replace(/\/$/, '');
+        const paymentOrigin = found.result.metadata?.origin;
+        if (found.result.id !== orderId ||
+            (paymentOrigin && paymentOrigin !== origin) ||
+            (found.account === 'migration' && (!origin || paymentOrigin !== origin))) {
+          return res.status(403).json({ error: 'Stripe payment belongs to another store.' });
+        }
+        stripe = found.stripe;
+      }
       await stripe.refunds.create({ payment_intent: orderId });
     } else if (processor === 'paypal') {
       if (!captureId) return res.status(400).json({ error: 'Missing PayPal capture id — this order predates refund support.' });

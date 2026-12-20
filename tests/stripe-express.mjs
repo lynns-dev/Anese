@@ -26,7 +26,7 @@ const kv = async ([cmd, key, value, ...args]) => {
   }
   return 'OK';
 };
-const context = vm.createContext({ console, URL, Date, Intl, process: { env }, fetch: async (_url, options) => ({ ok: true, json: async () => ({ result: await kv(JSON.parse(options.body)) }) }) });
+const context = vm.createContext({ console, URL, Date, Intl, performance, process: { env }, fetch: async (_url, options) => ({ ok: true, json: async () => ({ result: await kv(JSON.parse(options.body)) }) }) });
 const src = path => readFile(path, 'utf8').then(source => new vm.SourceTextModule(source, { context }));
 const mock = values => new vm.SyntheticModule(Object.keys(values), function () {
   for (const [key, value] of Object.entries(values)) this.setExport(key, value);
@@ -67,9 +67,11 @@ const mocked = {
   stripeExperimentPurchase: mock({ snapshotExperimentAttribution: () => null, recordStripeExperimentPurchase: async () => {} }),
   stripeServer: mock({ getStripeForNewCheckout: () => ({ stripe: stripe(), account: 'legacy' }), retrieveAcrossStripeAccounts: async read => ({ result: await read(stripe()), account: 'legacy' }) }), stripeCheckoutServer: mock({ getCheckoutStripe: stripe }),
   products: mock({ BABYGIRL_PERFUME_ID: 'perfume', BABYGIRL_PERFUME_TEST_PRICE: 59, BABYGIRL_PRICE_TEST: 'babygirl-test' }),
+  metaStorefront: await src('lib/metaStorefront.js'),
   metaCapi: mock({ getBrowserContext: () => ({}) }),
   validateCheckout: mock({ validateCheckout: async body => {
     if (body.checkoutFlow === 'express') assert.equal(body.shipping, undefined);
+    else if (!body.shipping || !body.email) throw new Error('Missing contact details');
     if (body.amount !== 33) throw new Error('Order total changed');
     return { total: 33, shipping: 5, items: [product] };
   } }),
@@ -90,7 +92,7 @@ const fulfill = await src('lib/stripeCheckout.js');
 await fulfill.link(link);
 await fulfill.evaluate();
 const start = async (body, requestOrigin = origin, host = new URL(requestOrigin).host) => {
-  const res = { status(code) { this.code = code; return this; }, json(data) { this.data = data; return this; } };
+  const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(data) { this.data = data; return this; } };
   await route.namespace.default({ method: 'POST', headers: { origin: requestOrigin, host }, body }, res);
   return res;
 };

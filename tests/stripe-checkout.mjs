@@ -42,7 +42,7 @@ const routeMods={
 };
 const route=new vm.SourceTextModule(endpoint,{context:routeContext});await route.link(spec=>routeMods[spec]);await route.evaluate();
 const body={amount:25,items:pending.items,email:'buyer@example.test',shipping:{name:'Test Buyer',address:'1 Test',city:'Test',zip:'90001',state:'CA'}};
-async function call(origin, data=body){const res={status(n){this.code=n;return this;},json(x){this.data=x;return this;},end(){return this;}};await route.namespace.default({method:'POST',headers:{origin},body:data},res);return res;}
+async function call(origin, data=body){const res={setHeader(){}, status(n){this.code=n;return this;},json(x){this.data=x;return this;},end(){return this;}};await route.namespace.default({method:'POST',headers:{origin},body:data},res);return res;}
 assert.equal((await call('https://attacker.test')).code,403);assert.equal(sessionsCreated,0);
 assert.equal((await call(env.STRIPE_CHECKOUT_ORIGIN,{...body,amount:0.01})).code,400);assert.equal(sessionsCreated,0);
 count=21;assert.equal((await call(env.STRIPE_CHECKOUT_ORIGIN)).code,429);assert.equal(sessionsCreated,0);

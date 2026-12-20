@@ -30,15 +30,16 @@ assert.throws(() => api.verifyStripeCheckoutEvent('event','wrong'), /bad signatu
 Object.assign(env, { STRIPE_MIGRATION_ENABLED:'true', STRIPE_MIGRATION_SECRET_KEY:'sk_test_new',
   NEXT_PUBLIC_STRIPE_MIGRATION_PUBLISHABLE_KEY:'pk_live_wrong_mode', STRIPE_MIGRATION_WEBHOOK_SECRET:'whsec_new',
   STRIPE_MIGRATION_ACCOUNT_ID:'acct_new' });
-await assert.rejects(api.getStripeForNewCheckout, /configuration/);
+assert.equal((await api.getStripeForNewCheckout()).account, 'legacy', 'old tabs continue using their existing browser key');
+await assert.rejects(() => api.getStripeForNewCheckout(true), /configuration/);
 env.NEXT_PUBLIC_STRIPE_MIGRATION_PUBLISHABLE_KEY = 'pk_test_new';
 targetAccount = 'acct_old';
-await assert.rejects(api.getStripeForNewCheckout, /expected active account/);
+await assert.rejects(() => api.getStripeForNewCheckout(true), /expected active account/);
 targetAccount = 'acct_new';
-assert.equal((await api.getStripeForNewCheckout()).publishableKey, 'pk_test_new');
+assert.equal((await api.getStripeForNewCheckout(true)).publishableKey, 'pk_test_new');
 assert.equal(api.verifyStripeCheckoutEvent('event','whsec_new').account, 'migration');
 env.STRIPE_MIGRATION_ENABLED = 'false';
-assert.equal((await api.getStripeForNewCheckout()).account, 'legacy');
+assert.equal((await api.getStripeForNewCheckout(true)).account, 'legacy');
 assert.equal(api.verifyStripeCheckoutEvent('event','whsec_new').account, 'migration');
 let calls = [];
 await assert.rejects(api.retrieveAcrossStripeAccounts(async client => {

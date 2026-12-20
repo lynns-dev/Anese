@@ -73,7 +73,7 @@ export default async function handler(req, res) {
       await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify(pending), 'EX', 60 * 60 * 24 * 30]);
     }
     // Dashboard payment settings and Stripe's eligibility rules govern both checkout paths.
-    const { stripe, account, publishableKey } = await getStripeForNewCheckout();
+    const { stripe, account, publishableKey } = await getStripeForNewCheckout(body.stripeAccountRouting === 1);
     const session = await stripe.checkout.sessions.create({ mode: 'payment', ui_mode: 'elements', client_reference_id: reference, ...(express ? { ...walletFields, expires_at: Math.floor(Date.now() / 1000) + 35 * 60 } : { ...(delivery ? { shipping_address_collection: { allowed_countries: [...EXPRESS_COUNTRIES] } } : { customer_email: body.email }), line_items: [{ price_data: { currency: 'usd', unit_amount: Math.round(quote.total * 100), product_data: { name: 'Your order', description: quote.items.map(i => `${i.quantity} × ${i.name}`).join(', ').slice(0, 500) } }, quantity: 1 }] }), return_url: `${requestOrigin}/stripe-return?session_id={CHECKOUT_SESSION_ID}`, metadata: { reference, origin }, payment_intent_data: { metadata: { reference, origin } } }, { idempotencyKey: reference, apiVersion: '2026-10-28.endive' });
     await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify({ ...pending, stripeSessionId: session.id, ...(account === 'migration' ? { stripeAccount: account } : {}) }), 'EX', 60 * 60 * 24 * 30]);
     if (express) {

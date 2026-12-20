@@ -100,7 +100,7 @@ export default function DeferredStripePayment({ getPayload, getBillingAddress, s
       const stripeLoader = loadStripe().then(value => ({ value }), () => ({}));
       const response = await paymentFetch('/api/stripe/session', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
-        body: JSON.stringify({ checkoutFlow: 'delivery', amount, items, discountCode, freeShipping, shippingProtection: 0,
+        body: JSON.stringify({ checkoutFlow: 'delivery', stripeAccountRouting: 1, amount, items, discountCode, freeShipping, shippingProtection: 0,
           eventId, url, attribution, sessionId, experiments: exposedExperiments(),
           experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop' }),
       });

@@ -56,7 +56,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              ...order.getContext(), checkoutFlow: 'express', amount: order.amount,
+              ...order.getContext(), checkoutFlow: 'express', stripeAccountRouting: 1, amount: order.amount,
               items: order.items, discountCode: order.discountCode, freeShipping: order.freeShipping,
               shippingProtection: 0, experiments: exposedExperiments(),
               experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',

@@ -66,7 +66,7 @@ export default function StripeCheckoutButton({ getPayload, disabled, onError, on
       snapshot.current = orderKey(payload);
       const Stripe = await loadStripe();
       if (run !== version.current) return;
-      const response = await paymentFetch('/api/stripe/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const response = await paymentFetch('/api/stripe/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, stripeAccountRouting: 1 }) });
       const data = await response.json();
       if (!response.ok || !data.clientSecret) throw new Error(data.error || 'Could not connect payment fields.');
       if (run !== version.current) return;

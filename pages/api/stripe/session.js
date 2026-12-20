@@ -2,7 +2,7 @@ import { isExcludedIp, isOutsideServiceArea } from '../../../lib/ipFilter';
 import { visitorIdFrom } from '../../../lib/journeys';
 import { snapshotExperimentAttribution } from '../../../lib/stripeExperimentPurchase';
 import crypto from 'crypto';
-import { getStripe } from '../../../lib/stripeServer';
+import { getStripeForNewCheckout } from '../../../lib/stripeServer';
 import { validateCheckout } from '../../../lib/validateCheckout';
 import { EXPRESS_COUNTRIES, walletSessionFields } from '../../../lib/stripeExpressCheckout';
 import { getBrowserContext } from '../../../lib/metaCapi';
@@ -73,8 +73,9 @@ export default async function handler(req, res) {
       await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify(pending), 'EX', 60 * 60 * 24 * 30]);
     }
     // Dashboard payment settings and Stripe's eligibility rules govern both checkout paths.
-    const session = await getStripe().checkout.sessions.create({ mode: 'payment', ui_mode: 'elements', client_reference_id: reference, ...(express ? { ...walletFields, expires_at: Math.floor(Date.now() / 1000) + 35 * 60 } : { ...(delivery ? { shipping_address_collection: { allowed_countries: [...EXPRESS_COUNTRIES] } } : { customer_email: body.email }), line_items: [{ price_data: { currency: 'usd', unit_amount: Math.round(quote.total * 100), product_data: { name: 'Your order', description: quote.items.map(i => `${i.quantity} × ${i.name}`).join(', ').slice(0, 500) } }, quantity: 1 }] }), return_url: `${requestOrigin}/stripe-return?session_id={CHECKOUT_SESSION_ID}`, metadata: { reference, origin }, payment_intent_data: { metadata: { reference, origin } } }, { idempotencyKey: reference, apiVersion: '2026-10-28.endive' });
-    await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify({ ...pending, stripeSessionId: session.id }), 'EX', 60 * 60 * 24 * 30]);
+    const { stripe, account, publishableKey } = await getStripeForNewCheckout(body.stripeAccountRouting === 1);
+    const session = await stripe.checkout.sessions.create({ mode: 'payment', ui_mode: 'elements', client_reference_id: reference, ...(express ? { ...walletFields, expires_at: Math.floor(Date.now() / 1000) + 35 * 60 } : { ...(delivery ? { shipping_address_collection: { allowed_countries: [...EXPRESS_COUNTRIES] } } : { customer_email: body.email }), line_items: [{ price_data: { currency: 'usd', unit_amount: Math.round(quote.total * 100), product_data: { name: 'Your order', description: quote.items.map(i => `${i.quantity} × ${i.name}`).join(', ').slice(0, 500) } }, quantity: 1 }] }), return_url: `${requestOrigin}/stripe-return?session_id={CHECKOUT_SESSION_ID}`, metadata: { reference, origin }, payment_intent_data: { metadata: { reference, origin } } }, { idempotencyKey: reference, apiVersion: '2026-10-28.endive' });
+    await stripeKV(['SET', `stripe:pending:${reference}`, JSON.stringify({ ...pending, stripeSessionId: session.id, ...(account === 'migration' ? { stripeAccount: account } : {}) }), 'EX', 60 * 60 * 24 * 30]);
     if (express) {
       const duration = (start, end) => (end - start).toFixed(1);
       res.setHeader('Server-Timing', [
@@ -83,6 +84,6 @@ export default async function handler(req, res) {
         `session;dur=${duration(sessionStart, performance.now())}`,
       ].join(', '));
     }
-    res.status(200).json({ clientSecret: session.client_secret, ...(delivery ? { sessionId: session.id, deliveryReference: reference } : {}) });
+    res.status(200).json({ clientSecret: session.client_secret, ...(publishableKey ? { publishableKey } : {}), ...(delivery ? { sessionId: session.id, deliveryReference: reference } : {}) });
   } catch (e) { console.error('Stripe checkout session failed:', e.message); res.status(500).json({ error: 'Could not start secure checkout. Please refresh and try again.' }); }
 }

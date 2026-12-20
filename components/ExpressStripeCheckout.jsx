@@ -56,7 +56,7 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              ...order.getContext(), checkoutFlow: 'express', amount: order.amount,
+              ...order.getContext(), checkoutFlow: 'express', stripeAccountRouting: 1, amount: order.amount,
               items: order.items, discountCode: order.discountCode, freeShipping: order.freeShipping,
               shippingProtection: 0, experiments: exposedExperiments(),
               experimentDevice: window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
@@ -65,10 +65,10 @@ export default function ExpressStripeCheckout({ amount, items, discountCode, fre
       ]);
       if (closed || latest.current.key !== key) return;
       if (!data.ok) { settled(false); return; }
-      const { clientSecret } = await data.json();
+      const { clientSecret, publishableKey } = await data.json();
       if (closed || !mount.current || latest.current.key !== key) return;
       if (!clientSecret) { settled(false); return; }
-      const sdk = Stripe(pk).initCheckoutElementsSdk({ clientSecret });
+      const sdk = Stripe(publishableKey || pk).initCheckoutElementsSdk({ clientSecret });
       const actionsReady = sdk.loadActions();
       express = sdk.createExpressCheckoutElement({ buttonHeight: 48, layout: { maxColumns: 3, maxRows: 2 } });
       const current = () => !closed && latest.current.key === key;

@@ -961,7 +961,6 @@ export default function CheckoutPage() {
                 eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
           </section>
           {error && <p role="alert" ref={errorRef} style={errorText}>{error}</p>}
-          {showPayment && <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />}
           <div data-pay-section="pay">
             {showPayment && <PayOrderRecap items={cart} total={grandTotal} eligibleDelivery={eligibleDelivery}
               estimatedTotal={checkingDiscount || !stripeReady} />}
@@ -1225,7 +1224,6 @@ export default function CheckoutPage() {
 
                 {error && <p ref={errorRef} style={errorText}>{error}</p>}
 
-                <CheckoutDiscount hidePromotion discountCode={discountCode} setDiscountCode={setDiscountCode} discountMessage={discountMessage} setDiscountMessage={setDiscountMessage} appliedDiscount={appliedDiscount} clearDiscount={clearDiscount} handleApplyDiscount={handleApplyDiscount} />
                 <PayOrderRecap items={cart} total={grandTotal} eligibleDelivery={eligibleDelivery}
                   estimatedTotal={checkingDiscount || !addressEntered} />
                 <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>

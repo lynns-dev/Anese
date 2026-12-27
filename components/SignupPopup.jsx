@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { T } from '../lib/theme';
+import { isBogoLive } from '../lib/newYearBogo';
 import { useSignup, SIGNED_UP_KEY } from '../lib/useSignup';
 import SignupCode from './SignupCode';
 
@@ -46,7 +47,11 @@ export default function SignupPopup({ enabled = true }) {
   const { email, setEmail, phone, setPhone, submitting, error, done, submit } = useSignup({ source: 'popup', leadName: 'Signup popup' });
 
   React.useEffect(() => {
-    if (!enabled || !shouldShow()) return undefined;
+    // A popup may already be open when a shopper navigates to checkout.
+    // Cancel the existing dialog as well as its timer, without dismissing
+    // the welcome offer permanently when they simply change pages.
+    if (!enabled) { setOpen(false); return undefined; }
+    if (!shouldShow()) return undefined;
     let fired = false;
     const show = () => {
       // Re-checked here, not just on mount: they may have signed up through
@@ -70,14 +75,15 @@ export default function SignupPopup({ enabled = true }) {
   };
 
   React.useEffect(() => {
-    if (!open) return undefined;
+    if (!enabled || !open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, done]);
+  }, [enabled, open, done]);
 
-  if (!open) return null;
+  // Do not render even for the first frame after client-side navigation.
+  if (!enabled || !open) return null;
 
   return (
     <div className="signup-overlay" onClick={close} role="presentation">
@@ -100,6 +106,7 @@ export default function SignupPopup({ enabled = true }) {
           ) : (
             <form onSubmit={submit} noValidate>
               <p className="signup-lede">Join the ANESE list. Enter your email and mobile number to reveal your 15% off code.</p>
+              {isBogoLive() && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0' }}>Discount codes cannot be combined with the automatic New Year BOGO offer.</p>}
 
               <input
                 type="email"

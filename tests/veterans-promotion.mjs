@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
  const repo=path.basename(base);
  const RealDate=Date; const now=Date.parse('2026-11-10T20:00:00Z');
  class Clock extends RealDate { constructor(...args){super(...(args.length?args:[now]));} static now(){return now;} }
- const context=vm.createContext({Date:Clock,Intl,console,Set,Number,String,Math,Array,Error});
+ const context=vm.createContext({Date:Clock,Intl,console,Set,Number,String,Math,Array,Error,process:{env:{}}});
  const mock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v);},{context});
  const mocks={discountsStore:mock({getDiscounts:async()=>[{code:'OLD10',type:'percent',value:10}]}),uniqueDiscounts:mock({findUniqueDiscount:async()=>null}),shippingPerk:mock({hasFreeShipping:()=>false}),experiments:mock({getVariant:()=> 'control'})};
  const cache=new Map();

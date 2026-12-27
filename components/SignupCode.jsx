@@ -2,6 +2,7 @@
 // with a copy button. `done` is the hook's result object.
 
 import React from 'react';
+import { isBogoLive } from '../lib/newYearBogo';
 import { T } from '../lib/theme';
 
 export default function SignupCode({ done, center = false }) {
@@ -41,6 +42,7 @@ export default function SignupCode({ done, center = false }) {
       <p style={{ ...note, marginTop: 14 }}>
         {done.applied ? 'It’s already applied to your cart and comes off at checkout.' : 'Enter it at checkout.'}
         {done.emailed && ' We’ve emailed it to you too.'}
+        {isBogoLive() && ' This code cannot be combined with our automatic New Year BOGO offer.'}
       </p>
     </div>
   );

@@ -13,9 +13,13 @@ const better = { code: 'SAVE20', type: 'fixed', value: 20 };
 const worse = { code: 'SAVE5', type: 'fixed', value: 5 };
 assert.equal(JINGLE15.code, 'JINGLE15');
 const promos = new vm.SourceTextModule(await fs.readFile(new URL('../lib/promos.js', import.meta.url), 'utf8'), { context: mod.context });
+const products = new vm.SourceTextModule(await fs.readFile(new URL('../lib/products.js', import.meta.url), 'utf8'), { context: mod.context });
+await products.link(() => { throw new Error('Unexpected dependency'); });
+const bogo = new vm.SourceTextModule(await fs.readFile(new URL('../lib/newYearBogo.js', import.meta.url), 'utf8'), { context: mod.context });
+await bogo.link(path => { assert.equal(path, './products'); return products; });
 await promos.link(path => {
-  assert.equal(path, './checkoutAutoDiscount');
-  return mod;
+  if (path === './checkoutAutoDiscount') return mod;
+  assert.equal(path, './newYearBogo'); return bogo;
 });
 await promos.evaluate();
 assert.equal(promos.namespace.findPromo('  jInGlE15 '), JINGLE15);

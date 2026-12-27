@@ -1,3 +1,4 @@
+import { isBogoDiscount, BOGO_TERMS } from '../lib/newYearBogo';
 import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
 import React from 'react';
@@ -34,6 +35,7 @@ export default function CartDrawer({
   // During a holiday sale the exit popup offers the sale code, so it can't
   // swap a shopper's 20% code for a smaller one.
   const salePromo = useActivePromo();
+  const bogoApplied = isBogoDiscount(appliedDiscount);
   const [shopPayReady, setShopPayReady] = React.useState(false);
   const [payError, setPayError] = React.useState('');
   const [paying, setPaying] = React.useState(false);
@@ -224,12 +226,13 @@ export default function CartDrawer({
     }
   }, [open]);
 
+  // Legacy Shop Pay cannot quote an automatic discount; use standard checkout for BOGO.
   // Shop Pay's button doesn't bake the amount in at creation — a fresh
   // session is requested (POST /api/shop-pay/session) each time the
   // shopper opens the sheet, so this mounts once per drawer-open rather
   // than rebuilding on every total change.
   React.useEffect(() => {
-    if (!open || cart.length === 0) return undefined;
+    if (!open || cart.length === 0 || bogoApplied) return undefined;
     let cancelled = false;
     let teardown = null;
     (async () => {
@@ -296,7 +299,7 @@ export default function CartDrawer({
       teardown?.();
       setShopPayReady(false);
     };
-  }, [open, cart.length]);
+  }, [open, cart.length, bogoApplied]);
 
   return (
     <>
@@ -412,6 +415,7 @@ export default function CartDrawer({
               <span>−${codeDiscountAmount.toFixed(2)}</span>
             </div>
           )}
+          {salePromo?.automatic && <p style={{ margin: '10px 0', fontSize: 12, lineHeight: 1.45, color: T.ink }}>{bogoApplied ? 'BOGO 50% off applied automatically. Discount codes cannot be combined.' : BOGO_TERMS}</p>}
           <p style={shippingNote}>Taxes calculated at checkout</p>
           <div style={{ display: 'flex', justifyContent: 'space-between', margin: '14px 0 18px' }}>
             <span style={S.label}>Merchandise total</span>
@@ -514,12 +518,12 @@ export default function CartDrawer({
         </div>
       </aside>
       <CartExitPopup
-        open={exitOpen}
+        open={exitOpen && !salePromo?.automatic}
         onClose={() => setExitOpen(false)}
         cart={cart}
         applyDiscount={applyDiscount}
-        discountCode={salePromo ? salePromo.code : 'WELCOME10'}
-        discountLabel={salePromo ? `${salePromo.value}% off` : '10% off'}
+        discountCode={salePromo?.code || 'WELCOME10'}
+        discountLabel={salePromo?.code ? `${salePromo.value}% off` : '10% off'}
         payments="card, Apple Pay, Google Pay, Shop Pay or Amazon Pay"
         freeShipAt={FREE_SHIPPING_THRESHOLD || null}
       />

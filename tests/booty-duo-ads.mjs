@@ -11,7 +11,7 @@ const modules = new Map([
   ['promos', mock({findPromo: () => null})],
   ['uniqueDiscounts', mock({findUniqueDiscount: async () => null})],
 ]);
-for (const name of ['products', 'shipping', 'puertoRicoShipping', 'shopPayQuote', 'validateCheckout', 'refreshCartPrices']) {
+for (const name of ['products', 'newYearBogo', 'checkoutFallbackDiscount', 'shipping', 'puertoRicoShipping', 'shopPayQuote', 'validateCheckout', 'refreshCartPrices']) {
   modules.set(name, new vm.SourceTextModule(await fs.readFile(`lib/${name}.js`, 'utf8'), { context }));
 }
 async function load(name) {

@@ -1,5 +1,6 @@
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
-import { activePromo } from '../lib/promos';
+import { automaticBogo, BOGO_BANNER, BOGO_LABEL, isBogoLive, isBogoDiscount } from '../lib/newYearBogo';
+import { activePromos } from '../lib/promos';
 import { paymentFetch } from '../lib/paymentFetch';
 import React from 'react';
 import Head from 'next/head';
@@ -127,8 +128,10 @@ export default function Offer3Page() {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState('');
   const errorRef = React.useRef(null);
-  const DISCOUNT_CODE = activePromo()?.code || DEFAULT_DISCOUNT_CODE;
+  const DISCOUNT_CODE = activePromos()[0]?.code || DEFAULT_DISCOUNT_CODE;
   const [discountApplied, setDiscountApplied] = React.useState(false);
+  const [promoNow, setPromoNow] = React.useState(0);
+  React.useEffect(() => { const refresh = () => setPromoNow(Date.now()); refresh(); const timer = setInterval(refresh, 15000); return () => clearInterval(timer); }, []);
 
   // The error message renders once, near the "Place order" button at the
   // bottom of the form — fine for card errors (the shopper is already right
@@ -234,7 +237,11 @@ export default function Offer3Page() {
   }, [router.isReady]);
 
   const subtotal = product.price * quantity;
-  const discountAmount = discountApplied
+  const bogoLive = isBogoLive(promoNow);
+  const bogo = automaticBogo([{...product, quantity}], promoNow);
+  const regularCodeApplied = discountApplied && !bogo && !isBogoDiscount(appliedDiscount);
+  const effectiveCode = bogo?.code || (regularCodeApplied ? DISCOUNT_CODE : '');
+  const discountAmount = bogo ? bogo.value : regularCodeApplied
     ? (appliedDiscount?.type === 'percent' ? Math.round(subtotal * ((appliedDiscount.value || 15) / 100) * 100) / 100 : Math.min(appliedDiscount?.value || 0, subtotal))
     : 0;
   const discountedSubtotal = subtotal - discountAmount;
@@ -249,7 +256,7 @@ export default function Offer3Page() {
   // closing over them directly means it always sees what's currently on
   // the page, not what was there at mount.
   const latestRef = React.useRef({});
-  latestRef.current = { email, shipping, product, quantity, grandTotal, shippingProtectionCost };
+  latestRef.current = { email, shipping, product, quantity, grandTotal, shippingProtectionCost, effectiveCode };
 
   // Amazon Pay (lib/amazonPayClient.js) — an alternative to the card form,
   // shown only once Amazon's button has rendered (hidden unless the
@@ -262,12 +269,12 @@ export default function Offer3Page() {
     let cancelled = false;
     renderAmazonPayButton('amazon-pay-button', {
       getOrder: () => {
-        const { email, shipping, product, quantity, grandTotal, shippingProtectionCost } = latestRef.current;
+        const { email, shipping, product, quantity, grandTotal, shippingProtectionCost, effectiveCode } = latestRef.current;
         const addrOk = Boolean(shipping.address.trim() && shipping.city.trim() && shipping.state && shipping.zip.trim());
         if (!email.trim() || !addrOk) return { error: 'Enter your email and shipping address before paying with Amazon Pay.' };
         rememberIdentity({ email, phone: shipping.phone });
         return {
-          amount: grandTotal, items: [{ ...product, quantity }], email, shipping,
+          amount: grandTotal, items: [{ ...product, quantity }], email, shipping, discountCode: effectiveCode,
           eventId: generateEventId(), url: window.location.href,
           attribution: getStoredAttribution(), sessionId: getSessionId(),
           shippingProtection: shippingProtectionCost || 0, storeName: 'ANESE',
@@ -374,7 +381,7 @@ export default function Offer3Page() {
   // the wallet path can fire long after the render that created its
   // handler.
   const completeSquareOrder = async (token, paymentMethodLabel) => {
-    const { email, shipping, product, quantity, grandTotal, shippingProtectionCost } = latestRef.current;
+    const { email, shipping, product, quantity, grandTotal, shippingProtectionCost, effectiveCode } = latestRef.current;
     const purchaseEventId = generateEventId();
     const items = [{ ...product, quantity }];
 
@@ -383,6 +390,7 @@ export default function Offer3Page() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         token,
+        discountCode: effectiveCode,
         amount: grandTotal,
         items,
         email,
@@ -480,9 +488,9 @@ export default function Offer3Page() {
         <title>ANESE — Complete Your Order</title>
       </Head>
 
-      {discountApplied && (
+      {(bogoLive || regularCodeApplied) && (
         <div style={{ background: T.coral, color: T.ink, fontWeight: 500, textAlign: 'center', padding: '10px 16px', fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
-          Your {appliedDiscount?.value ?? 15}% discount has been applied &mdash; code {DISCOUNT_CODE}
+          {bogoLive ? BOGO_BANNER : <>Your {appliedDiscount?.value ?? 15}% discount has been applied &mdash; code {DISCOUNT_CODE}</>}
         </div>
       )}
 
@@ -511,7 +519,7 @@ export default function Offer3Page() {
                 const p = PRODUCTS.find((x) => x.id === id);
                 if (!p) return null;
                 const active = id === selectedId;
-                const unitDiscounted = discountApplied ? Math.round(p.price * (1 - (appliedDiscount?.value ?? 15) / 100) * 100) / 100 : p.price;
+                const unitDiscounted = regularCodeApplied ? Math.round(p.price * (1 - (appliedDiscount?.value ?? 15) / 100) * 100) / 100 : p.price;
                 return (
                   <button
                     type="button"
@@ -525,7 +533,7 @@ export default function Offer3Page() {
                     </div>
                     <div style={{ fontFamily: T.serif, fontSize: 14, fontWeight: 400 }}>{p.name}</div>
                     <div style={{ marginTop: 6, display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      {discountApplied && <span style={{ fontSize: 12, color: T.soft, textDecoration: 'line-through' }}>${p.price.toFixed(2)}</span>}
+                      {regularCodeApplied && <span style={{ fontSize: 12, color: T.soft, textDecoration: 'line-through' }}>${p.price.toFixed(2)}</span>}
                       <span style={{ fontSize: 14, fontWeight: 700, color: T.ink }}>${unitDiscounted.toFixed(2)}</span>
                     </div>
                   </button>
@@ -593,7 +601,7 @@ export default function Offer3Page() {
                 with Safari's -apple-pay-button appearance. The whole section
                 stays hidden until at least one of them is available. Sits above Amazon Pay,
                 so shoppers see Apple/Google Pay first. */}
-            <StripeCheckoutButton onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: [{ ...product, quantity }], email, shipping: { ...shipping, name: `${shipping.firstName || ''} ${shipping.lastName || ''}`.trim() }, discountCode: discountApplied ? DISCOUNT_CODE : '', freeShipping: shippingCost === 0, shippingProtection: shippingProtectionCost || 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
+            <StripeCheckoutButton onBusy={setSubmitting} disabled={submitting} onError={setError} getPayload={() => ({ amount: grandTotal, items: [{ ...product, quantity }], email, shipping: { ...shipping, name: `${shipping.firstName || ''} ${shipping.lastName || ''}`.trim() }, discountCode: effectiveCode, freeShipping: shippingCost === 0, shippingProtection: shippingProtectionCost || 0, eventId: generateEventId(), url: window.location.href, attribution: getStoredAttribution(), sessionId: getSessionId() })} />
             {!STRIPE_ONLY && <>
             <div style={{ display: (appleAvailable || googleAvailable) ? 'block' : 'none', marginBottom: 10 }}>
               <div style={{ display: 'grid', gap: 10 }}>
@@ -671,7 +679,7 @@ export default function Offer3Page() {
           </div>
           {discountAmount > 0 && (
             <div style={summaryRow}>
-              <span style={{ color: T.soft }}>Promo ({DISCOUNT_CODE})</span>
+              <span style={{ color: T.soft }}>Promo ({bogo ? BOGO_LABEL : DISCOUNT_CODE})</span>
               <span>&minus;${discountAmount.toFixed(2)}</span>
             </div>
           )}

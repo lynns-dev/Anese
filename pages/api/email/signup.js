@@ -21,7 +21,7 @@ const SOURCES = new Set(['popup', 'newsletter']);
 
 async function welcomeDiscount() {
   const promo = activePromo();
-  if (promo) return { code: promo.code, type: promo.type, value: promo.value };
+  if (promo && !promo.automatic) return { code: promo.code, type: promo.type, value: promo.value };
   try {
     const match = (await getDiscounts()).find((d) => d.code.toLowerCase() === WELCOME_CODE.toLowerCase());
     return match ? { code: match.code, type: match.type, value: match.value } : null;

@@ -1,3 +1,4 @@
+import { BOGO_CODE } from '../../../lib/newYearBogo';
 import { validateCheckout } from '../../../lib/validateCheckout';
 // Creates a Shop Pay Wallet session for the current cart — called right
 // before the modal opens (lib/shopPayClient.js). Trusts the client-supplied
@@ -25,6 +26,7 @@ export default async function handler(req, res) {
     let checked;
     try { checked = await validateCheckout(req.body); }
     catch (error) { return res.status(400).json({ error: error.message }); }
+    if (checked.discountCode === BOGO_CODE) return res.status(422).json({ error: 'Continue to checkout to use your automatic BOGO discount.' });
     const lines = req.body.items || req.body.cart;
     const canonical = lines.map((line, index) => ({ ...line, ...checked.items[index] }));
     req.body = { ...req.body, amount: checked.total, ...(req.body.items ? { items: canonical } : { cart: canonical }) };

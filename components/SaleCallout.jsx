@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { T } from '../lib/theme';
+import { isBogoDiscount, BOGO_TERMS } from '../lib/newYearBogo';
 import { activePromo } from '../lib/promos';
 
 // The running holiday sale (lib/promos.js), or null. Checked after mount
@@ -23,6 +24,8 @@ export default function SaleCallout({ appliedDiscount, onApply, style }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!promo) return null;
+
+  if (promo.automatic) return <div style={{ ...box, ...style }}><p style={text}>{isBogoDiscount(appliedDiscount) ? '✓ BOGO 50% off applied automatically. No discount codes can be combined.' : BOGO_TERMS}</p></div>;
 
   const applied = appliedDiscount?.code?.toUpperCase() === promo.code;
   const apply = async () => {

@@ -2,6 +2,7 @@
 // doesn't expose the full code list (unlike a plain GET-all would) — only
 // confirms whether the specific submitted code is valid.
 
+import { bogoDiscountCents, BOGO_BLOCKED, BOGO_CODE } from '../../lib/newYearBogo';
 import { getDiscounts } from '../../lib/discountsStore';
 import { findPromo } from '../../lib/promos';
 import { checkoutFallbackForInput } from '../../lib/checkoutFallbackDiscount';
@@ -18,6 +19,9 @@ export default async function handler(req, res) {
     return res.status(400).json({ valid: false });
   }
 
+  if (bogoDiscountCents(req.body?.cart) || code.trim().toUpperCase() === BOGO_CODE) {
+    return res.status(200).json({ valid: false, blocked: true, message: BOGO_BLOCKED });
+  }
   try {
     // Running time-boxed promos (lib/promos.js) win over the admin list.
     const promo = findPromo(code);

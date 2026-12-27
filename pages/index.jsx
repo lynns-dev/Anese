@@ -108,7 +108,7 @@ export default function HomePage() {
     const timer = setInterval(refreshPromo, 60_000);
     return () => clearInterval(timer);
   }, []);
-  const bannerMessages = promo ? [{ text: promo.banner, short: promo.code === 'Cyber Monday' ? `Cyber Monday · ${promo.value}% off · Code ${promo.code}` : `${promo.value}% off with code ${promo.code}` }] : DEFAULT_MESSAGES;
+  const bannerMessages = promo ? [{ text: promo.banner, short: promo.short || (promo.code === 'Cyber Monday' ? `Cyber Monday · ${promo.value}% off · Code ${promo.code}` : `${promo.value}% off with code ${promo.code}`) }] : DEFAULT_MESSAGES;
   const [scrolled, setScrolled] = React.useState(false);
   const [lightboxIndex, setLightboxIndex] = React.useState(null);
   const closeLightbox = React.useCallback(() => setLightboxIndex(null), []);

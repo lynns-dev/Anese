@@ -1,3 +1,5 @@
+import { isBogoDiscount } from '../lib/newYearBogo';
+import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
 import React from 'react';
 import Link from 'next/link';
@@ -145,7 +147,7 @@ function OrderItemsPanel({
 
       <div style={{ marginTop: 6 }}>
         <SaleCallout appliedDiscount={appliedDiscount} onApply={handleApplyDiscount} style={{ marginBottom: 10 }} />
-        <div style={{ display: 'flex', gap: 10 }}>
+        {!isBogoDiscount(appliedDiscount) && <div style={{ display: 'flex', gap: 10 }}>
           <input
             placeholder="Discount code"
             value={discountCode}
@@ -163,7 +165,7 @@ function OrderItemsPanel({
             style={{ ...bigInput, height: 46, flex: 1 }}
           />
           <button type="button" style={{ ...smallOutlineButton, height: 46 }} onClick={handleApplyDiscount}>Apply</button>
-        </div>
+        </div>}
         {discountMessage && (
           <p style={{ fontSize: 12, color: appliedDiscount ? T.ink : '#a13d2b', marginTop: 8 }}>{discountMessage}</p>
         )}
@@ -182,7 +184,7 @@ function OrderItemsPanel({
         )}
         {codeDiscountAmount > 0 && (
           <div style={summaryRow}>
-            <span style={{ color: T.soft }}>Promo ({appliedDiscount.code})</span>
+            <span style={{ color: T.soft }}>Promo ({checkoutDiscountLabel(appliedDiscount)})</span>
             <span>−${codeDiscountAmount.toFixed(2)}</span>
           </div>
         )}
@@ -354,7 +356,7 @@ export default function CheckoutPage({ qbEnvironment }) {
   }, [step]);
 
   React.useEffect(() => {
-    if (appliedDiscount) setDiscountCode(appliedDiscount.code);
+    if (appliedDiscount && !isBogoDiscount(appliedDiscount)) setDiscountCode(appliedDiscount.code);
   }, [appliedDiscount]);
 
   React.useEffect(() => {
@@ -464,6 +466,8 @@ export default function CheckoutPage({ qbEnvironment }) {
     const data = await applyDiscount(code);
     if (data.valid) {
       setDiscountMessage(`Code "${data.code}" applied.`);
+    } else if (data.blocked) {
+      setDiscountMessage(data.message);
     } else if (data.error) {
       setDiscountMessage('Could not check that code — please try again.');
     } else {
@@ -811,7 +815,7 @@ export default function CheckoutPage({ qbEnvironment }) {
           )}
           {codeDiscountAmount > 0 && (
             <div style={summaryRow}>
-              <span style={{ color: T.soft }}>Promo ({appliedDiscount.code})</span>
+              <span style={{ color: T.soft }}>Promo ({checkoutDiscountLabel(appliedDiscount)})</span>
               <span>−${codeDiscountAmount.toFixed(2)}</span>
             </div>
           )}

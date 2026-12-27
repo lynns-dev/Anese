@@ -1,10 +1,12 @@
 import React from 'react';
+import { isBogoDiscount } from '../lib/newYearBogo';
 import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import SaleCallout from './SaleCallout';
 import { T } from '../lib/theme';
 
 export default function CheckoutDiscount({ discountCode, setDiscountCode, discountMessage, setDiscountMessage, appliedDiscount, clearDiscount, handleApplyDiscount, hidePromotion = false }) {
   const id = React.useId();
+  if (isBogoDiscount(appliedDiscount)) return <div role="status" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: T.ink }}>✓ <strong>BOGO 50% off applied automatically.</strong><br />Discount codes cannot be combined with this offer.</div>;
   const pending = discountMessage === 'Checking…';
   const failed = Boolean(discountMessage && /not valid|isn.t valid|no longer valid|could not|couldn.t|expired|enter a|order total changed|reapply.*discount|discount.*error/i.test(discountMessage));
   const apply = () => {

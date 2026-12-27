@@ -680,6 +680,8 @@ export default function CheckoutPage() {
         : 'Your better discount is already applied.');
     } else if (data.valid) {
       setDiscountMessage(`${checkoutDiscountLabel(data)} applied.`);
+    } else if (data.blocked) {
+      setDiscountMessage(data.message);
     } else if (data.error) {
       setDiscountMessage('Could not check that code — please try again.');
     } else {

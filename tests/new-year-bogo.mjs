@@ -38,7 +38,11 @@ const cart = [
 ];
 assert.equal(bogo.isBogoLive(bogo.BOGO_START-1), false);
 assert.equal(bogo.isBogoLive(bogo.BOGO_START), true);
+assert.equal(bogo.BOGO_END, Date.parse('2027-01-05T08:00:00Z'));
+assert.equal(bogo.isBogoLive(Date.parse('2027-01-01T08:00:00Z')), true);
 assert.equal(bogo.isBogoLive(bogo.BOGO_END-1), true);
+assert.match(bogo.BOGO_BANNER, /EXTENDED:.*Ends Jan 4/);
+assert.match(bogo.BOGO_TERMS, /Ends Jan 4, 11:59 pm PT/);
 assert.equal(bogo.isBogoLive(bogo.BOGO_END), false);
 assert.equal(promo.activePromo().automatic, true);
 assert.match(promo.activePromo().banner, /No extra codes/);
@@ -70,6 +74,11 @@ const call = async body => { const res = {status(n){this.statusCode=n; return th
 assert.equal((await call({code:'TEST15',cart,checkoutFallback:true})).blocked,true);
 assert.equal((await call({code:bogo.BOGO_CODE,cart:[],checkoutFallback:true})).valid,false);
 assert.equal((await call({code:'TEST15',cart:[]})).valid,true);
+now = Date.parse('2027-01-04T23:59:00-08:00');
+assert.equal((await quote(cart)).discount,14);
+assert.equal((await quote(cart)).total,49);
+await assert.rejects(quote(cart,'TEST15'), /cannot be combined/);
+assert.equal((await call({code:'TEST15',cart,checkoutFallback:true})).blocked,true);
 now = bogo.BOGO_END;
 assert.equal(promo.activePromo()?.automatic,undefined);
 assert.equal((await quote(cart)).discount,0);

@@ -214,15 +214,6 @@ export default function AddressFields({
             </select>
           </div>
         )}
-
-        <input
-          placeholder="Phone (optional)"
-          value={value.phone}
-          onChange={set('phone')}
-          style={{ ...inputStyle, marginTop: 8 }}
-          autoComplete={`${section} tel`}
-          id={idPrefix ? `${idPrefix}-phone` : undefined}
-        />
       </>
     );
   }
@@ -264,14 +255,6 @@ export default function AddressFields({
         </select>
         <input placeholder="ZIP code" value={value.zip} onChange={set('zip')} style={inputStyle} autoComplete={`${section} postal-code`} required />
       </div>
-      <input
-        placeholder="Phone (optional)"
-        value={value.phone}
-        onChange={set('phone')}
-        style={{ ...inputStyle, marginTop: 8 }}
-        autoComplete={`${section} tel`}
-        id={idPrefix ? `${idPrefix}-phone` : undefined}
-      />
     </>
   );
 }

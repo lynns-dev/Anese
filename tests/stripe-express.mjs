@@ -106,7 +106,7 @@ assert.equal(first.ui_mode, 'elements');
 assert.equal(first.customer_email, undefined);
 assert.equal(first.line_items[0].price_data.unit_amount, 2800);
 assert.equal(first.shipping_options[0].shipping_rate_data.fixed_amount.amount, 500);
-assert.equal(first.phone_number_collection.enabled, true);
+assert.equal(first.phone_number_collection, undefined, 'express checkout does not request a phone');
 assert.deepEqual(Array.from(first.shipping_address_collection.allowed_countries), ['US', 'PR']);
 assert.equal(first.allowed_payment_method_types, undefined, 'express session follows Dashboard');
 assert.equal(first.payment_method_types, undefined);
@@ -130,7 +130,7 @@ const complete = fulfill.namespace.completeStripeSession;
 const paid = {
   metadata: first.metadata, livemode: false, client_reference_id: first.client_reference_id, id: 'cs_test_1',
   payment_status: 'paid', currency: 'usd', amount_total: 3300, payment_intent: 'pi_test_express',
-  customer_details: { email: 'wallet@example.test', phone: '555-0100' },
+  customer_details: { email: 'wallet@example.test' },
   collected_information: { shipping_details: pr },
 };
 assert.equal(await complete({ ...paid, payment_status: 'unpaid' }, {}), null);
@@ -139,7 +139,8 @@ assert.equal(orders.length, 0);
 assert.equal((await complete(paid, {})).orderId, 'pi_test_express');
 assert.equal(orders[0].email, 'wallet@example.test');
 assert.equal(orders[0].shipping.state, 'PR');
-assert.equal(orders[0].shipping.phone, '555-0100');
+assert.equal(orders[0].shipping.phone, '', 'paid wallet orders fulfill without phone');
+assert.equal(walletOrderContact({ ...paid, customer_details: { ...paid.customer_details, phone: '555-0100' } }).shipping.phone, '555-0100', 'existing wallet-provided phone remains accepted');
 await complete(paid, {});
 assert.equal(orders.length, 1, 'a replay records no extra order');
 console.log('PASS: early wallet session, canonical total, domestic delivery, no contact on creation, unchanged card gate, paid wallet fulfillment and replay guard.');

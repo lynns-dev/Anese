@@ -489,7 +489,7 @@ export default function Offer3Page() {
       </Head>
 
       {(bogoLive || regularCodeApplied) && (
-        <div style={{ background: T.coral, color: T.ink, fontWeight: 500, textAlign: 'center', padding: '10px 16px', fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+        <div style={{ background: T.coral, color: T.ink, fontWeight: 500, textAlign: 'center', padding: '10px 16px', fontSize: 11, letterSpacing: bogoLive ? '0.08em' : '0.14em', textTransform: bogoLive ? 'none' : 'uppercase' }}>
           {bogoLive ? BOGO_BANNER : <>Your {appliedDiscount?.value ?? 15}% discount has been applied &mdash; code {DISCOUNT_CODE}</>}
         </div>
       )}

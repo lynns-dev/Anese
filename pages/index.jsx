@@ -137,7 +137,7 @@ export default function HomePage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_JSON_LD) }}
         />
       </Head>
-      <div style={announce}>
+      <div style={promo?.automatic ? { ...announce, textTransform: 'none' } : announce}>
         <div
           style={{
             display: 'flex',
@@ -147,7 +147,7 @@ export default function HomePage() {
           }}
         >
           {bannerMessages.map((msg, i) => (
-            <span key={i} className="announce-msg" style={{ width: `${100 / bannerMessages.length}%` }}>
+            <span key={i} className="announce-msg" style={{ width: `${100 / bannerMessages.length}%`, ...(promo?.automatic ? { whiteSpace: 'normal', textOverflow: 'clip', letterSpacing: '0.08em' } : {}) }}>
               <span className="announce-long">{msg.text}</span>
               <span className="announce-short">{msg.short}</span>
             </span>

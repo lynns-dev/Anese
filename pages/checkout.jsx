@@ -1,3 +1,4 @@
+import { browserAdsGrant } from '../lib/metaStorefront';
 import OnePageCheckout from '../components/OnePageCheckout';
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
 import DeferredStripePayment from '../components/DeferredStripePayment';
@@ -27,7 +28,7 @@ import { getStoredAttribution } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
 import { loadCheckoutProgress, saveCheckoutProgress, clearCheckoutProgress } from '../lib/checkoutProgress';
 import { setCheckoutStep } from '../lib/checkoutStage';
-import { getIdentity, rememberIdentity } from '../lib/identity';
+import { getIdentity, rememberIdentity, clearIdentity, normalizeEmail } from '../lib/identity';
 import { T, S } from '../lib/theme';
 import { trackCart } from '../lib/cartTracking';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
@@ -407,7 +408,7 @@ export default function CheckoutPage() {
         contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
         url: window.location.href,
         sessionId: getSessionId(),
-        ...getIdentity(),
+        ...(browserAdsGrant() ? getIdentity() : {}),
       }),
       keepalive: true,
     }).catch(() => {});
@@ -726,7 +727,9 @@ export default function CheckoutPage() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Payment failed');
 
+    rememberIdentity({email});
     sessionStorage.setItem('anese-purchase', JSON.stringify({
+      advertisingEligible: Boolean(browserAdsGrant()),
       eventId: purchaseEventId,
       orderId: data.id,
       amount: grandTotal,
@@ -907,7 +910,7 @@ export default function CheckoutPage() {
          {!showPayment && <>
           <section aria-labelledby="checkout-contact">
             <h1 id="checkout-contact" style={sectionTitle} tabIndex={-1} ref={stripeStepHeadingRef}>Contact</h1>
-            <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => { if (getIdentity().email && normalizeEmail(e.target.value) !== getIdentity().email) clearIdentity(); setEmail(e.target.value); }}
               onBlur={handleEmailBlur} style={{ ...oneInput, marginTop: 12 }} autoComplete="email" required />
             <label style={{ ...checkboxLabel, gap: 8 }}>
               <input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} />
@@ -1111,7 +1114,7 @@ export default function CheckoutPage() {
                     type="email"
                     placeholder="Email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { if (getIdentity().email && normalizeEmail(e.target.value) !== getIdentity().email) clearIdentity(); setEmail(e.target.value); }}
                     onBlur={handleEmailBlur}
                     style={bigInput}
                     autoComplete="email"

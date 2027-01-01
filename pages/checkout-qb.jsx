@@ -1,3 +1,4 @@
+import { browserAdsGrant } from '../lib/metaStorefront';
 import { isBogoDiscount } from '../lib/newYearBogo';
 import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
@@ -15,7 +16,7 @@ import { getStoredAttribution } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
 import { loadCheckoutProgress, saveCheckoutProgress, clearCheckoutProgress } from '../lib/checkoutProgress';
 import { setCheckoutStep } from '../lib/checkoutStage';
-import { getIdentity, rememberIdentity } from '../lib/identity';
+import { getIdentity, rememberIdentity, clearIdentity, normalizeEmail } from '../lib/identity';
 import { T, S } from '../lib/theme';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
 import TopBanner from '../components/TopBanner';
@@ -388,7 +389,7 @@ export default function CheckoutPage({ qbEnvironment }) {
         contents: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
         url: window.location.href,
         sessionId: getSessionId(),
-        ...getIdentity(),
+        ...(browserAdsGrant() ? getIdentity() : {}),
       }),
       keepalive: true,
     }).catch(() => {});
@@ -504,7 +505,9 @@ export default function CheckoutPage({ qbEnvironment }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Payment failed');
 
+    rememberIdentity({email});
     sessionStorage.setItem('anese-purchase', JSON.stringify({
+      advertisingEligible: Boolean(browserAdsGrant()),
       eventId: purchaseEventId,
       orderId: data.id,
       amount: grandTotal,
@@ -669,7 +672,7 @@ export default function CheckoutPage({ qbEnvironment }) {
                     type="email"
                     placeholder="Email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { if (getIdentity().email && normalizeEmail(e.target.value) !== getIdentity().email) clearIdentity(); setEmail(e.target.value); }}
                     onBlur={handleEmailBlur}
                     style={bigInput}
                     autoComplete="email"

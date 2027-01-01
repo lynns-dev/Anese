@@ -1,3 +1,4 @@
+import { browserAdsGrant } from '../lib/metaStorefront';
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
 import { automaticBogo, BOGO_BANNER, BOGO_LABEL, isBogoLive, isBogoDiscount } from '../lib/newYearBogo';
 import { activePromos } from '../lib/promos';
@@ -20,7 +21,7 @@ import { captureCheckoutEmail } from '../lib/emailPlatform';
 import { getStoredAttribution } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
 import { rememberIdentity } from '../lib/identity';
-import { getIdentity } from '../lib/identity';
+import { getIdentity, clearIdentity, normalizeEmail } from '../lib/identity';
 import { T, S } from '../lib/theme';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
 import { shippingFor } from '../lib/shipping';
@@ -222,7 +223,7 @@ export default function Offer3Page() {
           contents: [{ id, quantity }],
           url: window.location.href,
           sessionId: getSessionId(),
-          ...getIdentity(),
+          ...(browserAdsGrant() ? getIdentity() : {}),
         }),
         keepalive: true,
       }).catch(() => {});
@@ -406,6 +407,7 @@ export default function Offer3Page() {
     if (!res.ok) throw new Error(data.error || 'Payment failed');
 
     sessionStorage.setItem('anese-purchase', JSON.stringify({
+      advertisingEligible: Boolean(browserAdsGrant()),
       eventId: purchaseEventId,
       amount: grandTotal,
       contentIds: [product.id],
@@ -554,7 +556,7 @@ export default function Offer3Page() {
             <div style={sectionHead}>
               <h2 style={sectionTitle}>2. Shipping</h2>
             </div>
-            <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={handleEmailBlur} style={{ ...input, marginBottom: 12 }} autoComplete="email" required />
+            <input type="email" placeholder="Email" value={email} onChange={(e) => { if (getIdentity().email && normalizeEmail(e.target.value) !== getIdentity().email) clearIdentity(); setEmail(e.target.value); }} onBlur={handleEmailBlur} style={{ ...input, marginBottom: 12 }} autoComplete="email" required />
             <AddressFields value={shipping} onChange={setShipping} inputStyle={input} rowClass2="o3-row-2" rowClass3="o3-row-3" />
           </section>
 

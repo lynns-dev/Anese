@@ -1,3 +1,4 @@
+import { requestAdsGrant, safeMetaUrl } from '../../../lib/metaStorefront';
 import { validateCheckout } from '../../../lib/validateCheckout';
 // Called when the shopper clicks the Afterpay button: stores the order as a
 // pending record and creates the Afterpay checkout (lib/afterpay.js), then
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
     const ref = newRef();
     const pending = {
       amount: Number(amount), items, email, shipping: shipping || null,
-      eventId: eventId || null, url: url || null, attribution: attribution || null,
+      eventId: eventId || null, url: safeMetaUrl(url), attribution: attribution || null, adsGrant: requestAdsGrant(req),
       sessionId: sessionId || null, shippingProtection: Number(shippingProtection) > 0 ? Number(shippingProtection) : 0,
       cashAppPay: Boolean(cashAppPay),
       createdAt: new Date().toISOString(),

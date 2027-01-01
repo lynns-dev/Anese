@@ -141,6 +141,7 @@ export default async function handler(req, res) {
       shipping: mapOrderShipping(order.shipping_address),
       processor: 'shopify',
       sessionId: pending?.sessionId,
+      adsGrant: pending?.adsGrant || null,
     });
 
     if (sourceIdentifier) await resolvePendingShopPaySession(sourceIdentifier, String(order.id || ''));

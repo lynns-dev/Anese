@@ -1,3 +1,4 @@
+import AdsPreferences from '../components/AdsPreferences';
 import React from 'react';
 import PolicyLayout, { PolicySection } from '../components/PolicyLayout';
 
@@ -53,9 +54,9 @@ export default function PrivacyPolicy() {
           </li>
         </ul>
         <p style={{ marginTop: 12 }}>
-          You can limit this tracking using your browser's privacy settings, ad blockers, or Meta's own ad
-          preferences at facebook.com/adpreferences.
+          Meta advertising measurement is optional and off unless you allow it. Global Privacy Control and Do Not Track keep Meta advertising off. If allowed, Meta receives shopping-event identifiers and normalized, hashed email when available. Change your choice here at any time; this does not affect order processing or your email subscription. Browser privacy settings and Meta’s own ad preferences are also available.
         </p>
+        <AdsPreferences settings />
       </PolicySection>
 
       <PolicySection title="Payment processing">

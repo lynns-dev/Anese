@@ -1,3 +1,4 @@
+import { requestAdsGrant, safeMetaUrl } from '../../../lib/metaStorefront';
 // Public, fire-and-forget funnel event tracking. Never throws in a way that
 // would surface to the visitor — a lost analytics ping shouldn't affect
 // their experience.
@@ -65,7 +66,8 @@ export default async function handler(req, res) {
   // same value back in a response header is what lets it outlive Safari's
   // 24-hour/7-day cap on cookies written by JavaScript, so it is still there
   // when the shopper comes back to buy — see lib/metaClickId.js.
-  if (fbc) {
+  const adsGrant = requestAdsGrant(req);
+  if (fbc && adsGrant) {
     const cookie = fbcSetCookieHeader(fbc, {
       hostname: req.headers.host,
       secure: String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() !== 'http',
@@ -85,11 +87,12 @@ export default async function handler(req, res) {
     // dashboard number taking down an ad-optimization signal. Running them
     // concurrently also means Meta isn't waiting behind two KV round-trips.
     const capiEventName = CAPI_EVENT_NAMES[event];
-    const capiSend = capiEventName && eventId && !outside
+    const capiSend = capiEventName && eventId && !outside && adsGrant && safeMetaUrl(url)
       ? sendCapiEvent({
           eventName: capiEventName,
           eventId,
-          eventSourceUrl: url,
+          eventSourceUrl: safeMetaUrl(url),
+          adsGrant,
           // email/phone ride along whenever the shopper has already given
           // them (lib/identity.js remembers them across the visit), so an
           // AddToCart or InitiateCheckout later in a session carries the

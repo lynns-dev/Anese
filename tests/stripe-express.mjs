@@ -68,6 +68,7 @@ const mocked = {
   stripeServer: mock({ getStripeForNewCheckout: () => ({ stripe: stripe(), account: 'legacy' }), retrieveAcrossStripeAccounts: async read => ({ result: await read(stripe()), account: 'legacy' }) }), stripeCheckoutServer: mock({ getCheckoutStripe: stripe }),
   products: mock({ BABYGIRL_PERFUME_ID: 'perfume', BABYGIRL_PERFUME_TEST_PRICE: 59, BABYGIRL_PRICE_TEST: 'babygirl-test' }),
   metaStorefront: await src('lib/metaStorefront.js'),
+  metaAdsGrant: mock({activeAdsGrant:async value=>value==='b'.repeat(48)}),
   metaCapi: mock({ getBrowserContext: () => ({}) }),
   validateCheckout: mock({ validateCheckout: async body => {
     if (body.checkoutFlow === 'express') assert.equal(body.shipping, undefined);
@@ -173,3 +174,18 @@ assert.equal(orders.length, 1, 'return and webhook do not double-record');
 retrievedSession = { ...retrievedSession, metadata: { origin: 'https://other.example.test' } };
 await assert.rejects(status(paid.id, {}), /belongs to another store/);
 console.log('PASS: Dashboard-driven methods; redirect contact guard; confirmed-only completion; pending/failed/expired return states.');
+
+env.STRIPE_CHECKOUT_ORIGIN=origin;
+retrievedSession={...paid,status:'complete',payment_intent:{id:'pi_test_express',status:'succeeded'}};
+const grant='b'.repeat(48), tabId='synthetic-wallet-tab';
+const k='stripe:pending:'+paid.client_reference_id;
+entries.set(k,JSON.stringify({...expressPending,adsGrant:grant,sessionId:tabId,metaSuccessOrigin:'https://aneseskin.com'}));
+const same={headers:{cookie:'anese_ads_consent=granted.'+grant,host:'aneseskin.com','x-anese-tab-id':tabId}};
+assert.equal((await status(paid.id,same)).match.email,'wallet@example.test');
+assert.equal((await status(paid.id,same)).purchase.advertisingEligible,true);
+assert.equal((await status(paid.id,{headers:{...same.headers, 'x-anese-tab-id':'other'}})).match,undefined);
+assert.equal((await status(paid.id,{headers:{...same.headers, 'sec-gpc':'1'}})).match,undefined);
+assert.equal((await status(paid.id,{headers:{...same.headers,host:'www.anese.co'}})).match,undefined);
+assert.equal((await status(paid.id,{})).purchase.advertisingEligible,false);
+assert.equal(orders.length,1);
+console.log('PASS wallet matching is only returned to its original opted-in browser tab, same host; GPC and no grant block match. No extra order.');

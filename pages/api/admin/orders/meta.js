@@ -3,9 +3,7 @@
 //
 // - Order Meta hasn't accepted yet: resent with its own saved event id and
 //   match data — the same send the hourly retry would make.
-// - Order from before per-order tracking existed (no order.meta): sent with
-//   event id `order_<id>` as action_source "other", since no browser user
-//   agent or page URL was saved for it (Meta requires both for "website").
+// - Legacy records without recorded advertising consent remain ineligible.
 // - Order Meta already has: only resent when asked ("Resend",
 //   { resend: true }), with the same event id and order_id it was first
 //   sent with, so Meta treats it as the same Purchase rather than a second
@@ -15,7 +13,7 @@
 // Meta's error, shown on the order.
 
 import { getOrders, dateKeysForRange, updateOrderStatus } from '../../../../lib/analyticsStore';
-import { backfillMetaRecord, sendOrderPurchase } from '../../../../lib/metaPurchase';
+import { sendOrderPurchase } from '../../../../lib/metaPurchase';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -31,7 +29,8 @@ export default async function handler(req, res) {
     if (!order) return res.status(404).json({ error: 'Order not found' });
     if (order.meta?.sent && !resend) return res.status(200).json({ order });
 
-    const meta = await sendOrderPurchase(order, order.meta || backfillMetaRecord(order));
+    if (!order.meta?.adsGrant || order.meta.privacySkipped) return res.status(409).json({error:'No eligible recorded advertising permission.'});
+    const meta = await sendOrderPurchase(order, order.meta);
     const updated = await updateOrderStatus(orderId, { meta });
     if (!meta.sent) return res.status(502).json({ error: meta.lastError || 'Meta did not accept it.', order: updated || { ...order, meta } });
     return res.status(200).json({ order: updated || { ...order, meta } });

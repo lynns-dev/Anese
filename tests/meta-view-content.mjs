@@ -28,7 +28,7 @@ const route=new vm.SourceTextModule(await fs.readFile('pages/api/track/view-cont
 await route.link(spec=>modules[spec]);await route.evaluate();
 const main='https://www.anese.co', alt='https://aneseskin.com';
 const call=async ({origin=main, host=new URL(origin).host,productId='hold-my-drink',refPath='/product/'+productId,eventId='synthetic-event001',method='POST',headers={},sessionId='test-session01'}={})=>{
-  const req={method,headers:{origin,host,referer:origin+refPath,'user-agent':'synthetic test','sec-fetch-site':'same-origin',...headers},
+  const req={method,headers:{origin,host,referer:origin+refPath,'user-agent':'synthetic test','sec-fetch-site':'same-origin',cookie:'anese_ads_consent=granted.'+'a'.repeat(48),...headers},
     body:{productId,eventId,sessionId,email:'never-forward@example.test',city:'Test City',external_id:'untrusted',value:999}};
   const res={setHeader(){},status(code){this.code=code;return this;},end(){return this;}};
   await route.namespace.default(req,res);return res.code;
@@ -36,6 +36,7 @@ const call=async ({origin=main, host=new URL(origin).host,productId='hold-my-dri
 assert.equal(await call({method:'GET'}),405);
 assert.equal(await call({origin:'https://elsewhere.invalid'}),403);
 assert.equal(await call({host:'example.invalid'}),403);
+await call({headers:{cookie:''}});
 await call({headers:{'sec-gpc':'1'}});
 await call({headers:{cookie:'anese_ads_consent=denied'}});
 await call({headers:{country:'outside'}});
@@ -60,7 +61,7 @@ console.log('PASS CAPI guarded origins, allowed products, opt-outs, anonymous vi
 
 const clientCalls=[], posts=[];
 const browser = vm.createContext({
-  URL, window:{location:new URL(main+'/product/hold-my-drink')}, document:{cookie:''}, navigator:{},
+  URL, window:{location:new URL(main+'/product/hold-my-drink')}, document:{cookie:'anese_ads_consent=granted.'+'a'.repeat(48)}, navigator:{},
   fetch:async (url,options)=>{posts.push({url,body:JSON.parse(options.body)});},
 });
 const browserMock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context:browser});

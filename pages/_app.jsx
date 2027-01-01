@@ -13,6 +13,7 @@ import { IDLE_LIMIT_MS } from '../lib/presence';
 import { isCatalogProbePath } from '../lib/trafficFilter';
 import AdminFonts from '../components/AdminFonts';
 import SignupPopup from '../components/SignupPopup';
+import AdsPreferences from '../components/AdsPreferences';
 
 // The email/SMS signup popup (components/SignupPopup.jsx) is kept off
 // checkout/admin/the ad-funnel pages — those already have their own
@@ -70,13 +71,19 @@ function Tracking() {
   }, [isAdmin]);
 
   const lastPixelPage = React.useRef(null);
+  const [preferenceVersion, setPreferenceVersion] = React.useState(0);
+  React.useEffect(() => {
+    const changed = () => setPreferenceVersion(n=>n+1);
+    window.addEventListener('anese-ads-preference',changed);
+    return () => window.removeEventListener('anese-ads-preference',changed);
+  },[]);
   React.useEffect(() => {
     if (isAdmin || isProbe) { lastPixelPage.current = null; return; }
     if (!router.isReady) return;
     const page = router.asPath.split('#')[0];
     if (lastPixelPage.current === page) return;
     if (fbTrack('PageView')) lastPixelPage.current = page;
-  }, [router.asPath, router.isReady, isAdmin, isProbe]);
+  }, [router.asPath, router.isReady, isAdmin, isProbe, preferenceVersion]);
 
   // Which ad/campaign brought this visitor in — captured on every page load
   // so a landing page deep in the site (not just "/") still gets credit.
@@ -247,6 +254,7 @@ export default function App({ Component, pageProps }) {
         <Component {...pageProps} />
       </div>
       <SignupPopup enabled={signupPopupEnabled} />
+      {signupPopupEnabled && router.pathname !== '/privacy' && router.pathname !== '/stripe-return' && router.pathname !== '/afterpay/return' && <AdsPreferences />}
       <style jsx global>{`
         .page-fade {
           animation: page-fade-in 0.28s ease both;

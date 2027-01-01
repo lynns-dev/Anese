@@ -54,6 +54,7 @@ const square = await src('pages/api/square-checkout.js');
 await square.link(spec => {
   if (spec.includes('validateCheckout')) return mock({ validateCheckout: async () => ({ total: 25, items: [{ id: 'test', quantity: 1, price: 25 }] }) });
   if (spec.includes('squareServer')) return mock({ chargeCard: async (token, amount) => { assert.equal(token, 'test-token'); assert.equal(amount, 25); charges++; return { id: 'mock-payment', status: 'COMPLETED' }; } });
+  if (spec.includes('metaStorefront')) return mock({requestAdsGrant:()=>null});
   if (spec.includes('orderFulfillment')) return mock({ fulfillOrder: async order => records.push(order) });
   if (spec.includes('webPush')) return mock({ sendPushToAdmins: async () => {} });
   throw new Error('Unknown dependency ' + spec);

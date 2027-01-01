@@ -226,6 +226,7 @@ export default function App({ Component, pageProps }) {
   // overlay before the router has done anything would just flash).
   const [loading, setLoading] = React.useState(false);
   const signupPopupEnabled = !SIGNUP_POPUP_EXCLUDED_PREFIXES.some((p) => router.pathname.startsWith(p));
+  const adsPreferenceEnabled = signupPopupEnabled && !['/privacy', '/stripe-return', '/afterpay/', '/returns'].some((p) => router.pathname.startsWith(p));
 
   React.useEffect(() => {
     const start = () => setLoading(true);
@@ -250,11 +251,11 @@ export default function App({ Component, pageProps }) {
       <Tracking />
       {router.pathname.startsWith('/admin') && <AdminFonts />}
       {loading && <LoadingScreen />}
+      {adsPreferenceEnabled && <AdsPreferences />}
       <div key={router.asPath} className="page-fade">
         <Component {...pageProps} />
       </div>
       <SignupPopup enabled={signupPopupEnabled} />
-      {signupPopupEnabled && router.pathname !== '/privacy' && router.pathname !== '/stripe-return' && router.pathname !== '/afterpay/return' && <AdsPreferences />}
       <style jsx global>{`
         .page-fade {
           animation: page-fade-in 0.28s ease both;

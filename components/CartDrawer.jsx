@@ -13,7 +13,7 @@ import { isShopPayAvailable, mountShopPayButton } from '../lib/shopPayClient';
 import { fbTrack, generateEventId } from '../lib/fbPixel';
 import { getStoredAttribution } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
-import { getIdentity } from '../lib/identity';
+import { getIdentity, rememberIdentity, clearIdentity } from '../lib/identity';
 import { trackCart } from '../lib/cartTracking';
 import TopBanner from './TopBanner';
 import { useVariant, exposeExperiment } from '../lib/experiments';
@@ -152,6 +152,7 @@ export default function CartDrawer({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Payment failed');
 
+      rememberIdentity({email:contact.email});
       fbTrack('Purchase', {
         content_ids: currentCart.map((i) => i.id),
         contents: currentCart.map((i) => ({ id: i.id, quantity: i.quantity })),
@@ -272,13 +273,9 @@ export default function CartDrawer({
           // (pages/api/shop-pay/webhook.js), the one thing guaranteed to
           // see every completed order even if this event never fires.
           const { cart: items, grandTotal: amount } = latestRef.current;
-          fbTrack('Purchase', {
-            content_ids: items.map((i) => i.id),
-            content_type: 'product',
-            contents: items.map((i) => ({ id: i.id, quantity: i.quantity, item_price: i.price })),
-            value: amount,
-            currency: 'USD',
-          }, shopPayEventIdRef.current);
+          // This modal only reports optimistic completion. The verified paid
+          // webhook is authoritative; don't synthesize a Purchase in the browser.
+          clearIdentity();
           trackCart('purchased');
           onClose?.();
           router.push('/success');

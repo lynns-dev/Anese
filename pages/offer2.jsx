@@ -1,3 +1,4 @@
+import { browserAdsGrant } from '../lib/metaStorefront';
 import React from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -118,7 +119,7 @@ export default function Offer2Page() {
           value: selectedProduct.price,
           url: window.location.href,
           sessionId: getSessionId(),
-          ...getIdentity(),
+          ...(browserAdsGrant() ? getIdentity() : {}),
         }),
         keepalive: true,
       }).catch(() => {});

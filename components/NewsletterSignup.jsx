@@ -34,6 +34,7 @@ export default function NewsletterSignup() {
         <div style={row}>
           <input type="email" required placeholder="Your email" aria-label="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={input} />
         </div>
+        <p style={{fontSize:11,margin:"6px 0"}}>Optional advertising measurement: <Link href="/privacy#privacy-choices" style={{textDecoration:"underline"}}>Privacy Choices</Link>.</p>
         <div style={row}>
           <input type="tel" required placeholder="Mobile number" aria-label="Mobile number" autoComplete="tel-national" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={input} />
           <button type="submit" style={submitBtn} disabled={submitting}>{submitting ? '…' : 'Reveal my code'}</button>

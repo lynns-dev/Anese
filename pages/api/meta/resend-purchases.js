@@ -11,7 +11,8 @@
 import { getOrders, dateKeysForRange, updateOrderStatus } from '../../../lib/analyticsStore';
 import { sendOrderPurchase, RESEND_WINDOW_MS, MAX_ATTEMPTS } from '../../../lib/metaPurchase';
 
-export default async function handler(req, res) {
+export default async function handler(req,res){
+  if(process.env.VERCEL_ENV!=='production')return res.status(403).json({error:'Meta resend disabled outside production.'});
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     console.error('Meta Purchase resend: CRON_SECRET is not set — refusing to run.');
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
 
   const cutoff = Date.now() - RESEND_WINDOW_MS;
   const pending = orders.filter((o) =>
-    o.meta && !o.meta.sent
+    o.meta && !o.meta.sent && o.meta.adsGrant && !o.meta.privacySkipped
     && (!newDataset || o.meta.datasetId === '1947838263296973')
     && (o.meta.attempts || 0) < MAX_ATTEMPTS
     && o.status === 'paid'

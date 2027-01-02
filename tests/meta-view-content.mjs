@@ -17,6 +17,7 @@ const mock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(c
 const modules = {
   'node:crypto': mock({createHash}),
   '../../../lib/products': mock({getProductById:(id)=>({id,price:31})}),
+  '../../../lib/metaAdsGrant':mock({verifiedRequestAdsGrant:async req=>req.headers?.cookie?.includes('granted.')&&req.headers['sec-gpc']!=='1'?'a'.repeat(48):null}),
   '../../../lib/metaStorefront': new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context}),
   '../../../lib/metaCapi':mock({
     getRequestUserData:(req,{externalId})=>({client_user_agent:req.headers['user-agent'],client_ip_address:'192.0.2.1',...(externalId?{external_id:externalId}:{})}),
@@ -28,7 +29,7 @@ const route=new vm.SourceTextModule(await fs.readFile('pages/api/track/view-cont
 await route.link(spec=>modules[spec]);await route.evaluate();
 const main='https://www.anese.co', alt='https://aneseskin.com';
 const call=async ({origin=main, host=new URL(origin).host,productId='hold-my-drink',refPath='/product/'+productId,eventId='synthetic-event001',method='POST',headers={},sessionId='test-session01'}={})=>{
-  const req={method,headers:{origin,host,referer:origin+refPath,'user-agent':'synthetic test','sec-fetch-site':'same-origin',...headers},
+  const req={method,headers:{origin,host,referer:origin+refPath,'user-agent':'synthetic test','sec-fetch-site':'same-origin',cookie:'anese_ads_consent=granted.'+'a'.repeat(48),...headers},
     body:{productId,eventId,sessionId,email:'never-forward@example.test',city:'Test City',external_id:'untrusted',value:999}};
   const res={setHeader(){},status(code){this.code=code;return this;},end(){return this;}};
   await route.namespace.default(req,res);return res.code;
@@ -36,6 +37,7 @@ const call=async ({origin=main, host=new URL(origin).host,productId='hold-my-dri
 assert.equal(await call({method:'GET'}),405);
 assert.equal(await call({origin:'https://elsewhere.invalid'}),403);
 assert.equal(await call({host:'example.invalid'}),403);
+await call({headers:{cookie:''}});
 await call({headers:{'sec-gpc':'1'}});
 await call({headers:{cookie:'anese_ads_consent=denied'}});
 await call({headers:{country:'outside'}});
@@ -60,17 +62,18 @@ console.log('PASS CAPI guarded origins, allowed products, opt-outs, anonymous vi
 
 const clientCalls=[], posts=[];
 const browser = vm.createContext({
-  URL, window:{location:new URL(main+'/product/hold-my-drink')}, document:{cookie:''}, navigator:{},
-  fetch:async (url,options)=>{posts.push({url,body:JSON.parse(options.body)});},
+  URL,Event:class{},window:{dispatchEvent:()=>{},location:new URL(main+'/product/hold-my-drink')}, document:{cookie:'anese_ads_consent=granted.'+'a'.repeat(48)}, navigator:{},
+  fetch:async (url,options)=>{if(url==='/api/meta/ads-preference')return {ok:true,json:async()=>({allowed:true,mode:'explicit'})};posts.push({url,body:JSON.parse(options.body)});},
 });
 const browserMock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context:browser});
 const browserModules={
   './metaStorefront':new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context:browser}),
-  './fbPixel':browserMock({fbTrack:(...args)=>clientCalls.push(args),generateEventId:()=> 'synthetic-client-event'}),
+  './fbPixel':browserMock({fbTrack:(...args)=>{clientCalls.push(args);return true;},generateEventId:()=> 'synthetic-client-event'}),
   './session':browserMock({getSessionId:()=> 'test-session01'}),
 };
 const client = new vm.SourceTextModule(await fs.readFile('lib/metaViewContentClient.js','utf8'),{context:browser});
 await client.link(spec=>browserModules[spec]);await client.evaluate();
+await browserModules['./metaStorefront'].namespace.updateAdsPreference();
 client.namespace.trackProductView({id:'hold-my-drink',price:31,name:'Synthetic product'});
 assert.equal(clientCalls[0][0],'ViewContent');
 assert.equal(posts[0].body.eventId,clientCalls[0][2]);

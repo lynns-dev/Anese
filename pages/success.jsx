@@ -24,7 +24,7 @@ export default function SuccessPage() {
     clear();
     try {
       if (!purchase) throw new Error('no purchase');
-      trackVerifiedPurchase(purchase);
+      if(!trackVerifiedPurchase(purchase)){const retry=()=>trackVerifiedPurchase(purchase);window.addEventListener('anese-ads-preference',retry,{once:true});return ()=>window.removeEventListener('anese-ads-preference',retry);}
     } catch {
       // malformed sessionStorage value — nothing to track
     }

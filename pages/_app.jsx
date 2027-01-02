@@ -3,8 +3,8 @@ import React from 'react';
 import { useRouter } from 'next/router';
 import LoadingScreen from '../components/LoadingScreen';
 import { CartProvider, useCart } from '../lib/useCart';
-import { fbTrack } from '../lib/fbPixel';
-import { loadClarity } from '../lib/clarity';
+import {fbTrack,revokePixelIdentity} from '../lib/fbPixel';
+import {updateAdsPreference,safeAdsPage} from '../lib/metaStorefront';
 import { captureAttribution, getStoredAttribution, describeTrafficSource, fbcToSync, markFbcSynced } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
 import { ensureVisitorCookie, getVisitSource } from '../lib/visitTracking';
@@ -13,6 +13,7 @@ import { IDLE_LIMIT_MS } from '../lib/presence';
 import { isCatalogProbePath } from '../lib/trafficFilter';
 import AdminFonts from '../components/AdminFonts';
 import SignupPopup from '../components/SignupPopup';
+
 
 // The email/SMS signup popup (components/SignupPopup.jsx) is kept off
 // checkout/admin/the ad-funnel pages — those already have their own
@@ -24,7 +25,7 @@ import SignupPopup from '../components/SignupPopup';
 const SIGNUP_POPUP_EXCLUDED_PREFIXES = ['/birthday', '/admin', '/checkout', '/offer', '/success', '/amazon-pay', '/unsubscribe'];
 
 const HEARTBEAT_MS = 10000;
-const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
+
 
 // Fire-and-forget analytics pings live here (inside CartProvider, so it can
 // read cart-open state) rather than duplicated across every page.
@@ -63,20 +64,25 @@ function Tracking() {
     lastActiveFieldRef.current = null;
   }, [router.pathname]);
 
-  // Microsoft Clarity — session recording/heatmaps, same admin exclusion.
-  React.useEffect(() => {
-    if (isAdmin || !CLARITY_PROJECT_ID) return;
-    loadClarity(CLARITY_PROJECT_ID);
-  }, [isAdmin]);
+  React.useEffect(()=>{
+    if(isAdmin||isProbe)return;
+    updateAdsPreference().then(result=>{if(result.allowed)captureAttribution();}).catch(()=>{});
+  },[router.pathname,isAdmin,isProbe]);
 
   const lastPixelPage = React.useRef(null);
+  const [preferenceVersion, setPreferenceVersion] = React.useState(0);
   React.useEffect(() => {
-    if (isAdmin || isProbe) { lastPixelPage.current = null; return; }
+    const changed = () => setPreferenceVersion(n=>n+1);
+    window.addEventListener('anese-ads-preference',changed);
+    return () => window.removeEventListener('anese-ads-preference',changed);
+  },[]);
+  React.useEffect(() => {
+    if(isAdmin||isProbe||!safeAdsPage(window.location.pathname)){lastPixelPage.current=null;if(window.fbq)revokePixelIdentity();return;}
     if (!router.isReady) return;
     const page = router.asPath.split('#')[0];
     if (lastPixelPage.current === page) return;
     if (fbTrack('PageView')) lastPixelPage.current = page;
-  }, [router.asPath, router.isReady, isAdmin, isProbe]);
+  }, [router.asPath, router.isReady, isAdmin, isProbe, preferenceVersion]);
 
   // Which ad/campaign brought this visitor in — captured on every page load
   // so a landing page deep in the site (not just "/") still gets credit.
@@ -106,8 +112,8 @@ function Tracking() {
         source, campaign, path: window.location.pathname,
         // For admin → Visitors: this page's URL parameters, where they came
         // from, and phone vs desktop.
-        params: Object.fromEntries(new URLSearchParams(window.location.search)),
-        referrer: document.referrer || undefined,
+        params:Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([k])=>/^(utm_(source|medium|campaign|term|content|id)|adset_id|ad_id|placement|campaign_name|adset_name|ad_name)$/.test(k))),
+        referrer:(()=>{try{return new URL(document.referrer).origin;}catch{return undefined;}})(),
         device: window.matchMedia('(max-width: 760px)').matches ? 'Phone' : 'Desktop',
         // Where *this* visit came from (not the stored first ad click), for
         // admin's Paths tab — lib/visitTracking.js.

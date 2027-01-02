@@ -1,6 +1,7 @@
 import React from 'react';
 import { useRouter } from 'next/router';
-import { trackVerifiedPurchase } from '../lib/browserPurchase';
+import { preparePurchaseMatch } from '../lib/browserPurchase';
+import { getSessionId } from '../lib/session';
 import { clearCheckoutProgress } from '../lib/checkoutProgress';
 export default function StripeReturn() {
   const router = useRouter();
@@ -9,9 +10,9 @@ export default function StripeReturn() {
     if (!router.isReady) return;
     let cancelled = false; let timer; let attempts = 0; let pending = false;
     async function check() {
-      try { const response = await fetch(`/api/stripe/status?session_id=${encodeURIComponent(router.query.session_id || '')}`); const data = await response.json(); if (cancelled) return;
+      try { const response = await fetch(`/api/stripe/status?session_id=${encodeURIComponent(router.query.session_id || '')}`, {headers:{'X-ANESE-Tab-Id':getSessionId() || ''},cache:'no-store',referrerPolicy:'no-referrer'}); const data = await response.json(); if (cancelled) return;
         if (response.ok && data.state === 'paid' && data.purchase) {
-          trackVerifiedPurchase(data.purchase);
+          preparePurchaseMatch(data.purchase, data.match); // Track on the clean /success route, never the payment-return URL.
           try { sessionStorage.setItem('anese-purchase', JSON.stringify(data.purchase)); } catch { /* Storage must not block a paid order. */ }
            clearCheckoutProgress(); router.replace('/success'); return; }
         if (response.ok && data.state === 'not_paid') { setMessage('Your payment did not go through. You can return to checkout to try again.'); return; }

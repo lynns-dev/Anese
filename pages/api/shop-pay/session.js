@@ -1,3 +1,5 @@
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
+import { safeMetaUrl } from '../../../lib/metaStorefront';
 import { BOGO_CODE } from '../../../lib/newYearBogo';
 import { validateCheckout } from '../../../lib/validateCheckout';
 // Creates a Shop Pay Wallet session for the current cart — called right
@@ -61,7 +63,9 @@ export default async function handler(req, res) {
       discountCodes: discountCode ? [discountCode] : undefined,
     });
 
+    const adsGrant = await verifiedRequestAdsGrant(req);
     await recordPendingShopPaySession({
+      adsGrant,
       sourceIdentifier,
       eventId,
       cart,
@@ -69,8 +73,8 @@ export default async function handler(req, res) {
       email,
       sessionId,
       attribution,
-      url,
-      browser: getBrowserContext(req),
+      url: safeMetaUrl(url),
+      browser: adsGrant ? getBrowserContext(req) : null,
     });
 
     return res.status(200).json({ session, sourceIdentifier });

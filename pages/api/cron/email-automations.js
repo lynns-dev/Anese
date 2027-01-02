@@ -141,7 +141,7 @@ async function runAbandonedCheckout(flow, subscribers, settings) {
   const getTemplate = makeStepTemplateCache(flow, settings);
 
   for (const sub of subscribers) {
-    if (sub.status !== 'subscribed' || !sub.checkoutStartedAt) continue;
+    if(sub.status!=='subscribed'||!sub.checkoutStartedAt||!sub.checkoutRecoveryConsentAt||sub.checkoutRecoveryConsentAt<sub.checkoutStartedAt)continue;
     const state = sub.automationState?.abandoned_checkout || { step: 0 };
     if (state.step >= flow.steps.length) continue;
     if (sub.checkoutStartedAt < (flow.recoveryStartedAt || 0) || now - sub.checkoutStartedAt > CART_FLOW_MAX_AGE_MS) continue;
@@ -212,7 +212,8 @@ async function runOrderReceived(flow, subscribers, settings) {
 }
 
 export default async function handler(req, res) {
-  const secret = process.env.CRON_SECRET;
+  if(process.env.VERCEL_ENV!=='production')return res.status(403).json({error:'Automation disabled outside production.'});
+  const secret=process.env.CRON_SECRET;
   // Without CRON_SECRET, Vercel Cron's calls can't be told apart from
   // anyone else's, so nothing runs — say so in the logs (and admin → Email
   // shows a warning) rather than failing silently, which is how abandoned

@@ -120,6 +120,7 @@ export default function SignupPopup({ enabled = true }) {
                 style={{ marginTop: 28 }}
               />
 
+              <p style={{fontSize:11,margin:"6px 0"}}>Optional advertising measurement: <Link href="/privacy#privacy-choices" style={{textDecoration:"underline"}}>Privacy Choices</Link>.</p>
               <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
                 <div className="signup-input signup-cc" aria-label="Country code">+1</div>
                 <input

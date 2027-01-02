@@ -25,7 +25,7 @@ export default function OnePageCheckout({ summary, total, children }) {
         <div className="one-checkout-form">{children}
           <nav aria-label="Store policies" className="one-checkout-policies">
             <Link href="/returns">Refund policy</Link><Link href="/shipping">Shipping policy</Link>
-            <Link href="/privacy">Privacy policy</Link><Link href="/terms">Terms of service</Link>
+            <Link href="/privacy">Privacy policy</Link><Link href="/privacy#privacy-choices">Privacy Choices / Do Not Sell or Share</Link><Link href="/terms">Terms of service</Link>
           </nav>
         </div>
       </main>

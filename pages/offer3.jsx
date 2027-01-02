@@ -1,3 +1,4 @@
+import { browserAdsGrant } from '../lib/metaStorefront';
 import StripeCheckoutButton from '../components/StripeCheckoutButton';
 import { automaticBogo, BOGO_BANNER, BOGO_LABEL, isBogoLive, isBogoDiscount } from '../lib/newYearBogo';
 import { activePromos } from '../lib/promos';
@@ -16,11 +17,10 @@ import {
 import { PRODUCTS, getProductById } from '../lib/products';
 import { firstTimeToday } from '../lib/funnelTracking';
 import { fbTrack, generateEventId } from '../lib/fbPixel';
-import { captureCheckoutEmail } from '../lib/emailPlatform';
 import { getStoredAttribution } from '../lib/attribution';
 import { getSessionId } from '../lib/session';
 import { rememberIdentity } from '../lib/identity';
-import { getIdentity } from '../lib/identity';
+import { getIdentity, clearIdentity, normalizeEmail } from '../lib/identity';
 import { T, S } from '../lib/theme';
 import { renderAmazonPayButton } from '../lib/amazonPayClient';
 import { shippingFor } from '../lib/shipping';
@@ -222,7 +222,7 @@ export default function Offer3Page() {
           contents: [{ id, quantity }],
           url: window.location.href,
           sessionId: getSessionId(),
-          ...getIdentity(),
+          ...(browserAdsGrant() ? getIdentity() : {}),
         }),
         keepalive: true,
       }).catch(() => {});
@@ -353,24 +353,22 @@ export default function Offer3Page() {
   // Same abandoned-checkout capture as /checkout — fires once the shopper
   // leaves the email field, so someone who lands here from an ad and
   // doesn't finish still ends up recorded somewhere, not lost entirely.
-  const handleEmailBlur = () => {
-    if (!email.trim()) return;
+  const lastCapturedEmail=React.useRef('');
+  const handleEmailBlur=()=>{
+    const clean=normalizeEmail(email);if(!clean||lastCapturedEmail.current===clean)return;lastCapturedEmail.current=clean;clearIdentity();
     fetch('/api/checkout-lead', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email,
-        cart: [{ id: product.id, name: product.name, quantity }],
+        email:clean,marketingConsent:false,
+        cart:[{id:product.id,name:product.name,quantity}],
         source: 'offer3',
         sessionId: getSessionId(),
-        url: window.location.href,
+        url:window.location.pathname,
       }),
-      keepalive: true,
-    }).catch(() => {});
-    // Starts the abandoned-checkout email flow (lib/emailPlatform.js ->
-    // lib/email/). This one-page order form has no marketing checkbox, so
-    // consent follows the site-wide default — same as Veil's /offer3.
-    captureCheckoutEmail({ email, consent: true, cartValue: product.price * quantity, items: [{ id: product.id, name: product.name, quantity, price: product.price, images: product.images }] });
+      keepalive:true,
+    }).then(r=>{if(!r.ok&&lastCapturedEmail.current===clean)lastCapturedEmail.current='';}).catch(()=>{if(lastCapturedEmail.current===clean)lastCapturedEmail.current='';});
+    // No explicit marketing choice on this offer; operational lead only.
   };
 
   // Shared by the card submit handler below and the Apple Pay/Google Pay
@@ -406,6 +404,7 @@ export default function Offer3Page() {
     if (!res.ok) throw new Error(data.error || 'Payment failed');
 
     sessionStorage.setItem('anese-purchase', JSON.stringify({
+      advertisingEligible: Boolean(browserAdsGrant()),
       eventId: purchaseEventId,
       amount: grandTotal,
       contentIds: [product.id],
@@ -441,6 +440,7 @@ export default function Offer3Page() {
 
 
   const handleSubmit = async (e) => {
+    handleEmailBlur();
     e.preventDefault();
     setError('');
 
@@ -554,7 +554,8 @@ export default function Offer3Page() {
             <div style={sectionHead}>
               <h2 style={sectionTitle}>2. Shipping</h2>
             </div>
-            <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={handleEmailBlur} style={{ ...input, marginBottom: 12 }} autoComplete="email" required />
+            <input type="email" placeholder="Email" value={email} onChange={(e) => { if (getIdentity().email && normalizeEmail(e.target.value) !== getIdentity().email) clearIdentity(); setEmail(e.target.value); }} onBlur={handleEmailBlur} style={{ ...input, marginBottom: 12 }} autoComplete="email" required />
+            <p style={{fontSize:11,margin:"5px 0 8px"}}>Email is used for your order. For optional advertising measurement, see <Link href="/privacy#privacy-choices" style={{textDecoration:"underline"}}>Privacy Choices</Link>.</p>
             <AddressFields value={shipping} onChange={setShipping} inputStyle={input} rowClass2="o3-row-2" rowClass3="o3-row-3" />
           </section>
 
@@ -715,7 +716,7 @@ export default function Offer3Page() {
 
       <div style={legalLinks}>
         <Link href="/terms">Terms &amp; Conditions</Link>
-        <Link href="/privacy">Privacy Policy</Link>
+        <Link href="/privacy">Privacy Policy</Link><Link href="/privacy#privacy-choices">Privacy Choices / Do Not Sell or Share</Link>
         <Link href="/returns">Return Policy</Link>
         <Link href="/shipping">Shipping Policy</Link>
       </div>

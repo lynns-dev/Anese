@@ -4,7 +4,8 @@
 // email is itself a marketing send. Called by lib/emailPlatform.js's
 // captureCheckoutEmail from this store's own checkout pages.
 
-import { addSubscriberManually, recordCheckoutStarted } from '../../../lib/email/subscribersStore';
+import {ANESE_STOREFRONT_ORIGINS} from '../../../lib/metaStorefront';
+import {addSubscriberManually,recordCheckoutStarted,findSubscriber,cancelCheckoutRecovery} from '../../../lib/email/subscribersStore';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_ITEMS = 25;
@@ -27,12 +28,13 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
-  const { email, consent, cartValue, items } = req.body || {};
-  if (!email || !EMAIL_RE.test(String(email).trim())) return res.status(400).json({ error: 'Invalid email.' });
-  if (!consent) return res.status(200).json({ ok: true, skipped: 'no consent' });
+  if(process.env.VERCEL_ENV!=='production'||!ANESE_STOREFRONT_ORIGINS.has(req.headers.origin)||new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({error:'Invalid origin'});
+  const {email,consent,withdraw,cartValue,items} = req.body || {};
+  if(typeof email!=='string'||email.length>254||!EMAIL_RE.test(email.trim())) return res.status(400).json({ error: 'Invalid email.' });
+  if(consent!==true){if(withdraw===true)await cancelCheckoutRecovery(email).catch(()=>{});return res.status(200).json({ok:true,skipped:'no consent'});}
 
   try {
-    await addSubscriberManually(email, 'checkout').catch((err) => console.error('Subscriber add failed (checkout):', err.message));
+    const existing=await findSubscriber(email);if(existing&&existing.status!=='subscribed')return res.status(200).json({ok:true,skipped:'existing non-subscribed status'});if(!existing){const created=await addSubscriberManually(email,'checkout');if(created?.status!=='subscribed')return res.status(200).json({ok:true,skipped:'not subscribed'});}
     await recordCheckoutStarted(email, Number(cartValue) || 0, sanitizeItems(items));
     return res.status(200).json({ ok: true });
   } catch (err) {

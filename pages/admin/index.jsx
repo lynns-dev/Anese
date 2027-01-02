@@ -193,6 +193,8 @@ export default function AdminDashboard() {
   const [dashboard, setDashboard] = React.useState(null);
   const [funnelRange, setFunnelRange] = React.useState('today');
   const [revenueDate, setRevenueDate] = React.useState(todayDateKey());
+  const revenueStats = dashboard?.revenueDate === revenueDate ? dashboard : null;
+  const latestDashboardRequest = React.useRef(0);
   const [live, setLive] = React.useState({ count: 0, byStage: {}, byCountry: {}, visitors: [], activity: EMPTY_ACTIVITY, pastVisitors: [] });
   const [reviews, setReviews] = React.useState([]);
   const [reviewsLoading, setReviewsLoading] = React.useState(true);
@@ -391,7 +393,11 @@ export default function AdminDashboard() {
 
 
   const loadDashboard = React.useCallback((range, date) => {
-    fetch(`/api/admin/dashboard?range=${range}&date=${date}`).then((r) => r.json()).then(setDashboard).catch(() => {});
+    const request = ++latestDashboardRequest.current;
+    fetch(`/api/admin/dashboard?range=${range}&date=${date}`)
+      .then((r) => { if (!r.ok) throw new Error('Dashboard unavailable'); return r.json(); })
+      .then((data) => { if (request === latestDashboardRequest.current) setDashboard(data); })
+      .catch(() => {});
   }, []);
 
   const loadReviews = React.useCallback(() => {
@@ -636,8 +642,9 @@ export default function AdminDashboard() {
           </div>
         </div>
         <div className="stat-grid" style={statGrid}>
-          <StatCard label="Revenue" value={dashboard ? `$${dashboard.revenue.toFixed(2)}` : '—'} />
-          <StatCard label="Orders" value={dashboard ? dashboard.orderCount : '—'} />
+          <StatCard label="Revenue" value={revenueStats ? `$${revenueStats.revenue.toFixed(2)}` : '—'} />
+          <StatCard label="Orders" value={revenueStats ? revenueStats.orderCount : '—'} />
+          <StatCard label="Average order value (AOV)" value={revenueStats && Number.isFinite(revenueStats.averageOrderValue) ? `$${revenueStats.averageOrderValue.toFixed(2)}` : '—'} />
         </div>
 
         {/* LIVE VIEW — Shopify-style unified live module: big visitor count,

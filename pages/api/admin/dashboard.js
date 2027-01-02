@@ -23,6 +23,13 @@ export default async function handler(req, res) {
     // just hidden from the default admin view, not reversed, so they still count.
     const revenueOrders = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'refunded');
     const revenue = revenueOrders.reduce((sum, o) => sum + Number(o.amount || 0), 0);
+    // Divide the exact same realized revenue by the exact same displayed
+    // order count. Work in cents for stable currency rounding; an empty day
+    // has zero AOV, not NaN or an infinite value.
+    const orderCount = revenueOrders.length;
+    const averageOrderValue = orderCount > 0
+      ? Math.round(Math.round(revenue * 100) / orderCount) / 100
+      : 0;
 
     const rate = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
 
@@ -40,7 +47,8 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       revenue,
-      orderCount: revenueOrders.length,
+      orderCount,
+      averageOrderValue,
       revenueDate,
       paymentMethods,
       funnelRange,

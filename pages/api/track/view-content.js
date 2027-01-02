@@ -1,8 +1,9 @@
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
 import { createHash } from 'node:crypto';
 import { getProductById } from '../../../lib/products';
 import { getRequestUserData, sendCapiEvent } from '../../../lib/metaCapi';
 import { isExcludedIp, isOutsideServiceArea } from '../../../lib/ipFilter';
-import { ANESE_STOREFRONT_ORIGINS, canPairViewContent, productViewPageMatches, requestAdsGrant } from '../../../lib/metaStorefront';
+import { ANESE_STOREFRONT_ORIGINS, canPairViewContent, productViewPageMatches } from '../../../lib/metaStorefront';
 
 export const config = { api: { bodyParser: { sizeLimit: '1kb' } } };
 
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
       (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
     return res.status(403).end();
   }
-  const adsGrant = requestAdsGrant(req);
+  const adsGrant = await verifiedRequestAdsGrant(req);
   if (!adsGrant ||
       isExcludedIp(req) || isOutsideServiceArea(req)) return res.status(204).end();
   if (typeof productId !== 'string' || !canPairViewContent(productId) ||

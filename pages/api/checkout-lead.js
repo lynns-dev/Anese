@@ -7,7 +7,8 @@
 // /api/track/event — a lost capture shouldn't affect the visitor's
 // checkout or popup experience.
 
-import { recordLead } from '../../lib/checkoutLeadsStore';
+import {ANESE_STOREFRONT_ORIGINS} from '../../lib/metaStorefront';
+import {recordLead} from '../../lib/checkoutLeadsStore';
 
 const ALLOWED_STATUSES = ['abandoned', 'subscribed'];
 
@@ -17,7 +18,8 @@ export default async function handler(req, res) {
     return res.status(405).end();
   }
 
-  const { email, phone, cart, source, sessionId, url, status } = req.body || {};
+  if(process.env.VERCEL_ENV!=='production'||!ANESE_STOREFRONT_ORIGINS.has(req.headers.origin)||new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end();
+  const {email,phone,cart,source,sessionId,url,status,marketingConsent} = req.body || {};
   try {
     await recordLead({
       email,
@@ -25,7 +27,7 @@ export default async function handler(req, res) {
       cart,
       source,
       sessionId,
-      url,
+      url,marketingConsent:marketingConsent===true,
       ...(ALLOWED_STATUSES.includes(status) ? { status } : {}),
     });
   } catch (err) {

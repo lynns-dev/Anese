@@ -1,4 +1,4 @@
-import { requestAdsGrant } from '../../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
 // Afterpay sends the shopper back to /afterpay/return, which calls this
 // with the order token. Captures the payment and records the order through
 // the same fulfillOrder() pipeline as card orders — this request comes
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       captureId: orderToken,
       shippingProtection: pending.shippingProtection,
       sessionId: pending.sessionId,
-      adsGrant: pending.adsGrant && pending.adsGrant === requestAdsGrant(req) ? pending.adsGrant : null,
+      adsGrant: pending.adsGrant && pending.adsGrant === await verifiedRequestAdsGrant(req) ? pending.adsGrant : null,
     });
     await savePending(ref, { ...pending, resolved: true, orderId });
     return res.status(200).json(summary(orderId));

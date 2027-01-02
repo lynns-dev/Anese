@@ -1,4 +1,4 @@
-import { requestAdsGrant } from '../../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
 // Amazon sends the shopper back to /amazon-pay/return, which calls this
 // with the checkout session id. Captures the charge (completeCheckoutSession)
 // and records the order through the same fulfillOrder() pipeline as card
@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       captureId: session.chargePermissionId || null,
       shippingProtection: pending.shippingProtection,
       sessionId: pending.sessionId,
-      adsGrant: pending.adsGrant && pending.adsGrant === requestAdsGrant(req) ? pending.adsGrant : null,
+      adsGrant: pending.adsGrant && pending.adsGrant === await verifiedRequestAdsGrant(req) ? pending.adsGrant : null,
     });
     await savePending(ref, { ...pending, resolved: true, orderId: session.chargeId });
     return res.status(200).json(summary(session.chargeId));

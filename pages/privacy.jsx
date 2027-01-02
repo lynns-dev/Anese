@@ -48,15 +48,12 @@ export default function PrivacyPolicy() {
             and show relevant ads on Meta platforms. Meta receives events like page views, cart additions, and
             purchases.
           </li>
-          <li>
-            <strong>Microsoft Clarity</strong> — session recording and heatmaps that help us understand how visitors
-            use the site, so we can fix confusing or broken flows.
-          </li>
+
         </ul>
         <p style={{ marginTop: 12 }}>
-          Meta advertising measurement is optional and off unless you allow it. Global Privacy Control and Do Not Track keep Meta advertising off. If allowed, Meta receives shopping-event identifiers and normalized, hashed email when available. Change your choice here at any time; this does not affect order processing or your email subscription. Browser privacy settings and Meta’s own ad preferences are also available.
+          Meta advertising measurement may be on by default only in configured, reviewed U.S. regions where an opt-out approach is permitted. Otherwise it is off unless you choose to allow it. Global Privacy Control and Do Not Track keep advertising off. If permitted Meta receives ordinary shopping-event and browser identifiers including IP, browser user agent and Meta click/browser cookies. Eligible purchases may supply hashed email, valid phone if already provided, name and coarse shipping location. Hashed contact data is not anonymous. No street or payment details or sensitive product/page events are intentionally sent. Opt out below at any time without affecting your order or newsletter subscription. First-party campaign and store analytics are separate. Session replay is disabled.
         </p>
-        <AdsPreferences settings />
+        <div id="privacy-choices"><AdsPreferences settings /></div>
       </PolicySection>
 
       <PolicySection title="Payment processing">
@@ -68,7 +65,7 @@ export default function PrivacyPolicy() {
 
       <PolicySection title="Sharing your information">
         <p>
-          We don't sell your personal information. We share it only with the service providers that help us run the
+          We do not sell personal information for money. Permitted advertising transfers may qualify as sharing or sale under applicable privacy laws; use our privacy choices to opt out. We also share information with providers that help us run the
           store — payment processors, shipping carriers, email/marketing tools, and the analytics providers listed
           above — and only as needed for them to do that work, or when required by law.
         </p>

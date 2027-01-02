@@ -202,9 +202,8 @@ export default function ProductPage({ product }) {
 
   const viewedProduct = React.useRef(null);
   React.useEffect(() => {
-    if (!product || viewedProduct.current === product.id) return;
-    viewedProduct.current = product.id;
-    trackProductView(product);
+    const attempt=()=>{if(product&&viewedProduct.current!==product.id&&trackProductView(product))viewedProduct.current=product.id;};
+    attempt();window.addEventListener('anese-ads-preference',attempt);return ()=>window.removeEventListener('anese-ads-preference',attempt);
   }, [product]);
 
   const handleReviewSubmit = async (e) => {

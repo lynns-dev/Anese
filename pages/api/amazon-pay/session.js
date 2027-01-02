@@ -1,4 +1,5 @@
-import { requestAdsGrant, safeMetaUrl } from '../../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
+import { safeMetaUrl } from '../../../lib/metaStorefront';
 import { validateCheckout } from '../../../lib/validateCheckout';
 // Called when the shopper clicks the Amazon Pay button: stores the order
 // as a pending record and returns the signed checkout-session payload the
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     const ref = newRef();
     await savePending(ref, {
       amount: Number(amount), items, email: email || '', shipping: shipping || null,
-      eventId: eventId || null, url: safeMetaUrl(url), attribution: attribution || null, adsGrant: requestAdsGrant(req),
+      eventId: eventId || null, url: safeMetaUrl(url), attribution: attribution || null, adsGrant: await verifiedRequestAdsGrant(req),
       sessionId: sessionId || null, shippingProtection: Number(shippingProtection) > 0 ? Number(shippingProtection) : 0,
       createdAt: new Date().toISOString(),
     });

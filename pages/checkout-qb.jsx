@@ -1,4 +1,4 @@
-import { browserAdsGrant } from '../lib/metaStorefront';
+import {browserAdsGrant,safeAdsContents} from '../lib/metaStorefront';
 import { isBogoDiscount } from '../lib/newYearBogo';
 import { checkoutDiscountLabel } from '../lib/checkoutFallbackDiscount';
 import { paymentFetch } from '../lib/paymentFetch';
@@ -272,7 +272,7 @@ export default function CheckoutPage({ qbEnvironment }) {
 
   // Contact + delivery
   const [email, setEmail] = React.useState(savedProgress?.email ?? '');
-  const [newsletter, setNewsletter] = React.useState(savedProgress?.newsletter ?? true);
+  const [newsletter, setNewsletter] = React.useState(false);
   const [shipping, setShipping] = React.useState(savedProgress?.shipping ?? EMPTY_ADDRESS);
 
   // 2-step flow (Shipping -> Payment) — Step 1's submit and Step 2's Back
@@ -412,26 +412,30 @@ export default function CheckoutPage({ qbEnvironment }) {
   // on every keystroke. If they never complete the order, this is the only
   // record of them; lib/orderFulfillment.js upgrades the same entry to
   // 'purchased' if they do.
-  const handleEmailBlur = () => {
-    if (!email.trim()) return;
-    rememberIdentity({ email, phone: shipping.phone });
-    refreshPixelIdentity(process.env.NEXT_PUBLIC_META_PIXEL_ID);
+  const lastCapturedEmail=React.useRef('');
+  const captureValidCheckoutEmail=(marketingConsent=newsletter,withdraw=false)=>{
+    const clean=normalizeEmail(email);if(!clean)return;
+    if(safeAdsContents({content_ids:cart.map(i=>i.id)})){rememberIdentity({email:clean});if(browserAdsGrant())refreshPixelIdentity(process.env.NEXT_PUBLIC_META_PIXEL_ID);}else clearIdentity();
+    const key=clean+':'+String(marketingConsent);
+    if(lastCapturedEmail.current===key&&!withdraw)return;lastCapturedEmail.current=key;
     fetch('/api/checkout-lead', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email,
-        cart: cart.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
+        email:clean,marketingConsent:marketingConsent===true,
+        cart:cart.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
         source: 'checkout',
         sessionId: getSessionId(),
-        url: window.location.href,
+        url:window.location.pathname,
       }),
-      keepalive: true,
-    }).catch(() => {});
+      keepalive:true,
+    }).then(r=>{if(!r.ok&&lastCapturedEmail.current===key)lastCapturedEmail.current='';}).catch(()=>{if(lastCapturedEmail.current===key)lastCapturedEmail.current='';});
     // Starts the abandoned-checkout email flow if they opted in
     // (lib/emailPlatform.js -> lib/email/).
-    captureCheckoutEmail({ email, consent: newsletter, cartValue: total, items: cart });
+    captureCheckoutEmail({email:clean,consent:marketingConsent===true,withdraw,cartValue:total,items:cart});
   };
+  const handleEmailBlur=()=>captureValidCheckoutEmail();
+  const handleNewsletterChoice=e=>{const opted=e.target.checked;setNewsletter(opted);captureValidCheckoutEmail(opted,!opted);};
 
   // Amazon Pay (lib/amazonPayClient.js) — an alternative to the card form
   // on Step 2, shown only once Amazon's button has actually rendered (it
@@ -528,6 +532,7 @@ export default function CheckoutPage({ qbEnvironment }) {
     setError('');
 
     if (step === 1) {
+      captureValidCheckoutEmail();
       goToStep(2);
       return;
     }
@@ -678,9 +683,10 @@ export default function CheckoutPage({ qbEnvironment }) {
                     autoComplete="email"
                     required
                   />
+                  <p style={{fontSize:11,margin:"5px 0 8px"}}>Email is used for your order. For optional advertising measurement, see <Link href="/privacy#privacy-choices" style={{textDecoration:"underline"}}>Privacy Choices</Link>.</p>
                   <label style={checkboxLabel}>
-                    <input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} />
-                    Email me with news and offers
+                    <input type="checkbox" checked={newsletter} onChange={handleNewsletterChoice} />
+                    Email me with offers and checkout reminders
                   </label>
                 </div>
 
@@ -856,7 +862,7 @@ export default function CheckoutPage({ qbEnvironment }) {
 
       <div style={legalLinks}>
         <Link href="/terms">Terms & Conditions</Link>
-        <Link href="/privacy">Privacy Policy</Link>
+        <Link href="/privacy">Privacy Policy</Link><Link href="/privacy#privacy-choices">Privacy Choices / Do Not Sell or Share</Link>
         <Link href="/returns">Return Policy</Link>
         <Link href="/shipping">Shipping Policy</Link>
       </div>

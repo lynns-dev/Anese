@@ -32,6 +32,7 @@ const COLUMNS = [
       ['/returns', 'Returns'],
       ['/terms', 'Terms & Conditions'],
       ['/privacy', 'Privacy Policy'],
+      ['/privacy#privacy-choices', 'Privacy Choices / Do Not Sell or Share'],
     ],
   },
 ];

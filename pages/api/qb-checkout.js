@@ -1,4 +1,4 @@
-import { requestAdsGrant } from '../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../lib/metaAdsGrant';
 import { validateCheckout } from '../../lib/validateCheckout';
 // Charges a QuickBooks Payments card token via the Payments API.
 //
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       processor: 'quickbooks',
       shippingProtection: Number(shippingProtection) > 0 ? Number(shippingProtection) : 0,
       sessionId,
-      adsGrant: requestAdsGrant(req),
+      adsGrant: await verifiedRequestAdsGrant(req),
     });
 
     return res.status(200).json({ id: charge.id, status: charge.status });

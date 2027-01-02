@@ -1,4 +1,5 @@
-import { requestAdsGrant, safeMetaUrl } from '../../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
+import { safeMetaUrl } from '../../../lib/metaStorefront';
 // Public, fire-and-forget funnel event tracking. Never throws in a way that
 // would surface to the visitor — a lost analytics ping shouldn't affect
 // their experience.
@@ -32,7 +33,7 @@ function cleanParams(raw) {
   for (const [key, val] of Object.entries(raw).slice(0, 30)) {
     const k = clip(String(key), 60);
     const v = clip(String(val ?? ''), 300);
-    if (k && v) out[k] = v;
+    if(k&&v&&/^(utm_(source|medium|campaign|term|content|id)|adset_id|ad_id|placement|campaign_name|adset_name|ad_name)$/.test(k)&&!/[@\x00-\x1f]|https?:\/\/|(?:session_id|client_secret|access_token)=/i.test(v))out[k]=v;
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -66,7 +67,7 @@ export default async function handler(req, res) {
   // same value back in a response header is what lets it outlive Safari's
   // 24-hour/7-day cap on cookies written by JavaScript, so it is still there
   // when the shopper comes back to buy — see lib/metaClickId.js.
-  const adsGrant = requestAdsGrant(req);
+  const adsGrant = await verifiedRequestAdsGrant(req);
   if (fbc && adsGrant) {
     const cookie = fbcSetCookieHeader(fbc, {
       hostname: req.headers.host,
@@ -141,8 +142,6 @@ export default async function handler(req, res) {
       // for "this is a real visit," same reasoning DEDUPED_EVENTS in
       // lib/analyticsStore.js already gives it for the funnel counters.
       if (event === 'pageview' && sessionId) {
-        const city = req.headers['x-vercel-ip-city'];
-        const country = req.headers['x-vercel-ip-country'] || 'XX';
         await logVisitor({
           sessionId,
           dedupeId,
@@ -152,10 +151,9 @@ export default async function handler(req, res) {
           // The landing page's URL parameters (utm_*, fbclid, ad names…)
           // and referring site, for admin → Visitors.
           params: cleanParams(params),
-          referrer: clip(referrer, 300),
+          referrer:(()=>{try{return new URL(referrer).origin;}catch{return null;}})(),
           device: clip(device, 20),
-          city: city ? decodeURIComponent(city) : null,
-          country,
+
           ...(outside ? { outsideServiceArea: true } : {}),
         });
       }

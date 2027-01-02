@@ -17,6 +17,7 @@ const mock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(c
 const modules = {
   'node:crypto': mock({createHash}),
   '../../../lib/products': mock({getProductById:(id)=>({id,price:31})}),
+  '../../../lib/metaAdsGrant':mock({verifiedRequestAdsGrant:async req=>req.headers?.cookie?.includes('granted.')&&req.headers['sec-gpc']!=='1'?'a'.repeat(48):null}),
   '../../../lib/metaStorefront': new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context}),
   '../../../lib/metaCapi':mock({
     getRequestUserData:(req,{externalId})=>({client_user_agent:req.headers['user-agent'],client_ip_address:'192.0.2.1',...(externalId?{external_id:externalId}:{})}),
@@ -61,17 +62,18 @@ console.log('PASS CAPI guarded origins, allowed products, opt-outs, anonymous vi
 
 const clientCalls=[], posts=[];
 const browser = vm.createContext({
-  URL, window:{location:new URL(main+'/product/hold-my-drink')}, document:{cookie:'anese_ads_consent=granted.'+'a'.repeat(48)}, navigator:{},
-  fetch:async (url,options)=>{posts.push({url,body:JSON.parse(options.body)});},
+  URL,Event:class{},window:{dispatchEvent:()=>{},location:new URL(main+'/product/hold-my-drink')}, document:{cookie:'anese_ads_consent=granted.'+'a'.repeat(48)}, navigator:{},
+  fetch:async (url,options)=>{if(url==='/api/meta/ads-preference')return {ok:true,json:async()=>({allowed:true,mode:'explicit'})};posts.push({url,body:JSON.parse(options.body)});},
 });
 const browserMock = values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context:browser});
 const browserModules={
   './metaStorefront':new vm.SourceTextModule(await fs.readFile('lib/metaStorefront.js','utf8'),{context:browser}),
-  './fbPixel':browserMock({fbTrack:(...args)=>clientCalls.push(args),generateEventId:()=> 'synthetic-client-event'}),
+  './fbPixel':browserMock({fbTrack:(...args)=>{clientCalls.push(args);return true;},generateEventId:()=> 'synthetic-client-event'}),
   './session':browserMock({getSessionId:()=> 'test-session01'}),
 };
 const client = new vm.SourceTextModule(await fs.readFile('lib/metaViewContentClient.js','utf8'),{context:browser});
 await client.link(spec=>browserModules[spec]);await client.evaluate();
+await browserModules['./metaStorefront'].namespace.updateAdsPreference();
 client.namespace.trackProductView({id:'hold-my-drink',price:31,name:'Synthetic product'});
 assert.equal(clientCalls[0][0],'ViewContent');
 assert.equal(posts[0].body.eventId,clientCalls[0][2]);

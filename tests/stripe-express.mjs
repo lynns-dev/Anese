@@ -9,7 +9,7 @@ const env = { STRIPE_CHECKOUT_ORIGIN: origin, STRIPE_CHECKOUT_MODE: 'test', STRI
 const entries = new Map();
 const orders = [];
 const created = [];
-const product = { id: 'item', name: 'Test item', price: 28, quantity: 1 };
+const product = { id: 'hold-my-drink', name: 'Test item', price: 28, quantity: 1 };
 const addr = { name: 'Test Recipient', address: { line1: '1 Example Way', line2: 'Unit 2', city: 'Los Angeles', state: 'CA', postal_code: '90001', country: 'US' } };
 const pr = { ...addr, address: { ...addr.address, city: 'San Juan', state: 'PR', postal_code: '00901', country: 'PR' } };
 const kv = async ([cmd, key, value, ...args]) => {
@@ -68,7 +68,7 @@ const mocked = {
   stripeServer: mock({ getStripeForNewCheckout: () => ({ stripe: stripe(), account: 'legacy' }), retrieveAcrossStripeAccounts: async read => ({ result: await read(stripe()), account: 'legacy' }) }), stripeCheckoutServer: mock({ getCheckoutStripe: stripe }),
   products: mock({ BABYGIRL_PERFUME_ID: 'perfume', BABYGIRL_PERFUME_TEST_PRICE: 59, BABYGIRL_PRICE_TEST: 'babygirl-test' }),
   metaStorefront: await src('lib/metaStorefront.js'),
-  metaAdsGrant: mock({activeAdsGrant:async value=>value==='b'.repeat(48)}),
+  metaAdsGrant: mock({activeAdsGrant:async value=>value==='b'.repeat(48),verifiedRequestAdsGrant:async req=>req?.headers?.cookie?.includes('b'.repeat(48))&&req.headers['sec-gpc']!=='1'?'b'.repeat(48):null}),
   metaCapi: mock({ getBrowserContext: () => ({}) }),
   validateCheckout: mock({ validateCheckout: async body => {
     if (body.checkoutFlow === 'express') assert.equal(body.shipping, undefined);

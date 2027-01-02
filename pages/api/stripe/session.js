@@ -1,4 +1,5 @@
-import { requestAdsGrant, safeMetaUrl } from '../../../lib/metaStorefront';
+import { verifiedRequestAdsGrant } from '../../../lib/metaAdsGrant';
+import { safeMetaUrl } from '../../../lib/metaStorefront';
 import { isExcludedIp, isOutsideServiceArea } from '../../../lib/ipFilter';
 import { visitorIdFrom } from '../../../lib/journeys';
 import { snapshotExperimentAttribution } from '../../../lib/stripeExperimentPurchase';
@@ -67,7 +68,7 @@ export default async function handler(req, res) {
     const experimentAttribution = experimentTrackingExcluded ? null : snapshotExperimentAttribution(body.experiments, visitorIdFrom(req) || body.sessionId, body.experimentDevice);
     // Shopper-facing origin is separate from Stripe webhook/store identity.
     const metaSuccessOrigin = storefrontOrigins.has(requestOrigin) && req.headers.host === new URL(requestOrigin).host ? requestOrigin : null;
-    const adsGrant = requestAdsGrant(req);
+    const adsGrant = await verifiedRequestAdsGrant(req);
     const pending = { adsGrant, experimentTrackingExcluded, experimentAttribution, origin, metaSuccessOrigin, amount: quote.total, items: quote.items, email: stripeCollectsDelivery ? null : body.email, shipping: stripeCollectsDelivery ? null : body.shipping, ...(express ? { express: true } : {}), ...(delivery ? { delivery: true } : {}), eventId: body.eventId, url: safeMetaUrl(body.url), attribution: body.attribution, sessionId: body.sessionId, shippingProtection: Number(body.shippingProtection || 0), browser: adsGrant ? getBrowserContext(req) : null };
     // A fresh express session can't be used until its client secret is returned.
     // Persist the order and session ID together before returning that secret.
